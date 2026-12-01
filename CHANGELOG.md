@@ -13,6 +13,10 @@ Versioning follows [Semantic Versioning](https://semver.org/).
   pinned AVE corpus, with its layer, whether a file scanner can see its evidence, the rules that
   cite it, the tests that name it and how many of its own `example_patterns` the rules flag. The
   header names the corpus by the SHA-256 of its bytes. No rule changed (#188).
+- `docs/reports/COMPETITIVE-MATRIX.md`, with `scripts/competitive_fixtures.py`, `competitive_run.py` and
+  `competitive_render.py`: a feature matrix of bawbel and three other open source agent-skill scanners,
+  each cell tagged VERIFIED, SOURCED or UNVERIFIED, from offline runs of two of them on harmless
+  fixtures and from the documentation of the third. It ranks nothing and changes no behaviour (#194).
 
 - `ave_url` on every finding (JSON, SARIF, `scan()`): the AVE record at
   https://api.aveproject.org/records/{ave_id}, built from `AVE_RECORD_URL_TEMPLATE` (#116).
