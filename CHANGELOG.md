@@ -8,6 +8,12 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- `scripts/coverage_matrix.py`, `scripts/coverage_examples.py` and `scripts/coverage_render.py`, and
+  the matrix they generate at `docs/reports/COVERAGE-MATRIX.md`: one row per active record of the
+  pinned AVE corpus, with its layer, whether a file scanner can see its evidence, the rules that
+  cite it, the tests that name it and how many of its own `example_patterns` the rules flag. The
+  header names the corpus by the SHA-256 of its bytes. No rule changed (#188).
+
 - `ave_url` on every finding (JSON, SARIF, `scan()`): the AVE record at
   https://api.aveproject.org/records/{ave_id}, built from `AVE_RECORD_URL_TEMPLATE` (#116).
 
@@ -46,6 +52,11 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 - `docs/VERIFYING-RELEASES.md`: how to check a release file against the signed build provenance
   PyPI holds for it, with `pypi-attestations`, what a pass means and what it does not (#154).
 
+- `docs/reports/ENUMERATION-132.md`: a report on the file types a directory scan never reads
+  (anything but `.md`, `.json`, `.yaml`, `.yml`, `.txt`), measured per file type and per engine,
+  with a specification for "files not scanned" fields and three costed options. It changes no
+  behaviour. `tests/test_unscanned_file_types.py` pins the gap as strict `xfail` cases that use
+  one harmless sentence and no payload (#177).
 - `recommendation` on every `bawbel scan` result: `ALLOW`, `REVIEW`, `BLOCK`, or `null`. In the
   JSON output (each result), in SARIF (`runs[].invocations[].properties.recommendation`, the worst
   across files) and as a `Recommendation:` line in the text summary. `BLOCK` is a finding at or
