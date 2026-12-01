@@ -57,6 +57,14 @@ Versioning follows [Semantic Versioning](https://semver.org/).
   with a specification for "files not scanned" fields and three costed options. It changes no
   behaviour. `tests/test_unscanned_file_types.py` pins the gap as strict `xfail` cases that use
   one harmless sentence and no payload (#177).
+- `recommendation` on every `bawbel scan` result: `ALLOW`, `REVIEW`, `BLOCK`, or `null`. In the
+  JSON output (each result), in SARIF (`runs[].invocations[].properties.recommendation`, the worst
+  across files) and as a `Recommendation:` line in the text summary. `BLOCK` is a finding at or
+  above the `--fail-on-severity` threshold, the same test as exit code 2, or any CRITICAL toxic
+  flow. A result with no findings is `REVIEW`, not `ALLOW`, when an engine did not run
+  (`engines_degraded` is not empty), whatever the reason. **No exit code changed.** The README now
+  documents all four exit codes and what `recommendation` does and does not say, and tests run
+  each exit code through the command (#179).
 
 ### Changed
 
