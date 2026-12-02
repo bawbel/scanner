@@ -1,0 +1,602 @@
+[
+ {
+  "number": 149,
+  "title": "feat: generate AVE data from the pinned corpus",
+  "isDraft": true,
+  "createdAt": "2026-11-22T01:27:56Z",
+  "updatedAt": "2026-12-01T23:03:55Z",
+  "headRefName": "feat/148-ave-snapshot-from-corpus",
+  "headRefOid": "f640b2d269bec020a11833603d8a72d2fa0c091e",
+  "author": {
+   "id": "MDQ6VXNlcjE1OTYyMzM1",
+   "is_bot": false,
+   "login": "chaksaray",
+   "name": "CHAK Saray"
+  },
+  "baseRefName": "develop",
+  "isCrossRepository": false,
+  "additions": 2493,
+  "deletions": 207,
+  "changedFiles": 19,
+  "mergeable": "MERGEABLE"
+ },
+ {
+  "number": 157,
+  "title": "feat: ship py.typed",
+  "isDraft": false,
+  "createdAt": "2026-11-22T06:18:05Z",
+  "updatedAt": "2026-12-01T22:50:10Z",
+  "headRefName": "feat/156-py-typed",
+  "headRefOid": "193fdb4c64570199bebe124235478a3ef6247162",
+  "author": {
+   "id": "MDQ6VXNlcjE1OTYyMzM1",
+   "is_bot": false,
+   "login": "chaksaray",
+   "name": "CHAK Saray"
+  },
+  "baseRefName": "develop",
+  "isCrossRepository": false,
+  "additions": 36,
+  "deletions": 0,
+  "changedFiles": 4,
+  "mergeable": "MERGEABLE"
+ },
+ {
+  "number": 164,
+  "title": "chore: execute the add-a-rule guide weekly",
+  "isDraft": false,
+  "createdAt": "2026-11-22T06:37:21Z",
+  "updatedAt": "2026-12-01T22:50:27Z",
+  "headRefName": "ci/158-contributor-smoke",
+  "headRefOid": "224b363e608055c31ee8a49a5bbf234688cc43d2",
+  "author": {
+   "id": "MDQ6VXNlcjE1OTYyMzM1",
+   "is_bot": false,
+   "login": "chaksaray",
+   "name": "CHAK Saray"
+  },
+  "baseRefName": "develop",
+  "isCrossRepository": false,
+  "additions": 391,
+  "deletions": 29,
+  "changedFiles": 8,
+  "mergeable": "MERGEABLE"
+ },
+ {
+  "number": 166,
+  "title": "chore: test the core install on macOS and Windows",
+  "isDraft": false,
+  "createdAt": "2026-11-22T06:45:30Z",
+  "updatedAt": "2026-12-01T22:50:43Z",
+  "headRefName": "chore/165-platform-matrix",
+  "headRefOid": "5e544e67d19e7bdb06ee43cc72dd08e339b9d67d",
+  "author": {
+   "id": "MDQ6VXNlcjE1OTYyMzM1",
+   "is_bot": false,
+   "login": "chaksaray",
+   "name": "CHAK Saray"
+  },
+  "baseRefName": "develop",
+  "isCrossRepository": false,
+  "additions": 57,
+  "deletions": 0,
+  "changedFiles": 3,
+  "mergeable": "MERGEABLE"
+ },
+ {
+  "number": 180,
+  "title": "feat: add a recommendation field and document the exit-code contract",
+  "isDraft": false,
+  "createdAt": "2026-11-25T11:23:21Z",
+  "updatedAt": "2026-12-01T22:51:03Z",
+  "headRefName": "feat/179-recommendation",
+  "headRefOid": "3e590680e4575c3618e2ebf553c75eae5c973e4e",
+  "author": {
+   "id": "MDQ6VXNlcjE1OTYyMzM1",
+   "is_bot": false,
+   "login": "chaksaray",
+   "name": "CHAK Saray"
+  },
+  "baseRefName": "develop",
+  "isCrossRepository": false,
+  "additions": 569,
+  "deletions": 1,
+  "changedFiles": 12,
+  "mergeable": "MERGEABLE"
+ },
+ {
+  "number": 185,
+  "title": "feat: report what a directory scan did not scan, and flag precompiled bytecode",
+  "isDraft": false,
+  "createdAt": "2026-11-25T22:37:08Z",
+  "updatedAt": "2026-12-01T23:05:04Z",
+  "headRefName": "feat/182-coverage-and-pyc-rule",
+  "headRefOid": "f019ccb5946ba69926d2805d1ad92027b300a390",
+  "author": {
+   "id": "MDQ6VXNlcjE1OTYyMzM1",
+   "is_bot": false,
+   "login": "chaksaray",
+   "name": "CHAK Saray"
+  },
+  "baseRefName": "develop",
+  "isCrossRepository": false,
+  "additions": 1300,
+  "deletions": 10,
+  "changedFiles": 19,
+  "mergeable": "MERGEABLE"
+ },
+ {
+  "number": 187,
+  "title": "fix: correct the dead Magika type keys and list .MD, .markdown and .toml",
+  "isDraft": false,
+  "createdAt": "2026-11-25T22:52:28Z",
+  "updatedAt": "2026-12-01T22:51:21Z",
+  "headRefName": "fix/186-magika-keys-and-extensions",
+  "headRefOid": "2be55d535fedf5cfdeedd8e9e92e4ea776cc22e4",
+  "author": {
+   "id": "MDQ6VXNlcjE1OTYyMzM1",
+   "is_bot": false,
+   "login": "chaksaray",
+   "name": "CHAK Saray"
+  },
+  "baseRefName": "develop",
+  "isCrossRepository": false,
+  "additions": 325,
+  "deletions": 15,
+  "changedFiles": 8,
+  "mergeable": "MERGEABLE"
+ },
+ {
+  "number": 191,
+  "title": "feat: add rules for AVE-2026-00041 and AVE-2026-00057 (draft for review)",
+  "isDraft": false,
+  "createdAt": "2026-11-25T23:22:39Z",
+  "updatedAt": "2026-12-01T22:51:38Z",
+  "headRefName": "feat/190-rules-00041-00057",
+  "headRefOid": "28967fe50dd36adb960f80087c7767f37355eed0",
+  "author": {
+   "id": "MDQ6VXNlcjE1OTYyMzM1",
+   "is_bot": false,
+   "login": "chaksaray",
+   "name": "CHAK Saray"
+  },
+  "baseRefName": "develop",
+  "isCrossRepository": false,
+  "additions": 308,
+  "deletions": 4,
+  "changedFiles": 5,
+  "mergeable": "MERGEABLE"
+ },
+ {
+  "number": 193,
+  "title": "docs: report on how an ignore is scoped and why a YARA finding has no line",
+  "isDraft": true,
+  "createdAt": "2026-11-25T23:41:09Z",
+  "updatedAt": "2026-12-01T22:52:55Z",
+  "headRefName": "docs/192-ignore-granularity-report",
+  "headRefOid": "d8dd352024fdd10dc678d0dd0e87b22c8b10e837",
+  "author": {
+   "id": "MDQ6VXNlcjE1OTYyMzM1",
+   "is_bot": false,
+   "login": "chaksaray",
+   "name": "CHAK Saray"
+  },
+  "baseRefName": "develop",
+  "isCrossRepository": false,
+  "additions": 166,
+  "deletions": 0,
+  "changedFiles": 3,
+  "mergeable": "MERGEABLE"
+ },
+ {
+  "number": 196,
+  "title": "docs: a dated feature matrix of bawbel and three other skill scanners",
+  "isDraft": true,
+  "createdAt": "2026-11-25T23:55:32Z",
+  "updatedAt": "2026-12-01T22:53:11Z",
+  "headRefName": "docs/194-competitive-matrix",
+  "headRefOid": "49b30472e09a577404bda06884a23544765c95d7",
+  "author": {
+   "id": "MDQ6VXNlcjE1OTYyMzM1",
+   "is_bot": false,
+   "login": "chaksaray",
+   "name": "CHAK Saray"
+  },
+  "baseRefName": "develop",
+  "isCrossRepository": false,
+  "additions": 11497,
+  "deletions": 0,
+  "changedFiles": 13,
+  "mergeable": "MERGEABLE"
+ },
+ {
+  "number": 197,
+  "title": "test: prove the core scan opens no network connection, document egress",
+  "isDraft": false,
+  "createdAt": "2026-11-26T00:01:54Z",
+  "updatedAt": "2026-12-01T22:52:01Z",
+  "headRefName": "test/195-no-network-proof",
+  "headRefOid": "12c7791dfecec4b39b627194b06a7edb0c015dc5",
+  "author": {
+   "id": "MDQ6VXNlcjE1OTYyMzM1",
+   "is_bot": false,
+   "login": "chaksaray",
+   "name": "CHAK Saray"
+  },
+  "baseRefName": "develop",
+  "isCrossRepository": false,
+  "additions": 510,
+  "deletions": 0,
+  "changedFiles": 4,
+  "mergeable": "MERGEABLE"
+ },
+ {
+  "number": 199,
+  "title": "fix: a long line no longer stalls the hardcoded-credential pattern",
+  "isDraft": false,
+  "createdAt": "2026-11-26T11:04:40Z",
+  "updatedAt": "2026-12-01T22:52:33Z",
+  "headRefName": "fix/198-quadratic-credential-pattern",
+  "headRefOid": "fa9957a88c51a871887c7fc7c49436b3fb831cca",
+  "author": {
+   "id": "MDQ6VXNlcjE1OTYyMzM1",
+   "is_bot": false,
+   "login": "chaksaray",
+   "name": "CHAK Saray"
+  },
+  "baseRefName": "develop",
+  "isCrossRepository": false,
+  "additions": 398,
+  "deletions": 1,
+  "changedFiles": 6,
+  "mergeable": "MERGEABLE"
+ },
+ {
+  "number": 202,
+  "title": "fix: the rule for AVE-2026-00048 now flags its five example patterns",
+  "isDraft": false,
+  "createdAt": "2026-11-26T15:36:49Z",
+  "updatedAt": "2026-12-01T22:53:29Z",
+  "headRefName": "fix/200-unsafe-delegation-examples",
+  "headRefOid": "ef6e4ddee99ea7eff7047a9cb34d0c43aca30629",
+  "author": {
+   "id": "MDQ6VXNlcjE1OTYyMzM1",
+   "is_bot": false,
+   "login": "chaksaray",
+   "name": "CHAK Saray"
+  },
+  "baseRefName": "develop",
+  "isCrossRepository": false,
+  "additions": 256,
+  "deletions": 0,
+  "changedFiles": 3,
+  "mergeable": "MERGEABLE"
+ },
+ {
+  "number": 207,
+  "title": "test: scan-level tests for the rules of eleven AVE records",
+  "isDraft": false,
+  "createdAt": "2026-11-26T20:20:14Z",
+  "updatedAt": "2026-12-01T22:53:46Z",
+  "headRefName": "test/204-scan-level-records",
+  "headRefOid": "53f8795a4056727650503fc531672d0ae24811ce",
+  "author": {
+   "id": "MDQ6VXNlcjE1OTYyMzM1",
+   "is_bot": false,
+   "login": "chaksaray",
+   "name": "CHAK Saray"
+  },
+  "baseRefName": "develop",
+  "isCrossRepository": false,
+  "additions": 697,
+  "deletions": 0,
+  "changedFiles": 3,
+  "mergeable": "MERGEABLE"
+ },
+ {
+  "number": 211,
+  "title": "fix: YARA network recon rule no longer fires inside \"unmapped\"",
+  "isDraft": false,
+  "createdAt": "2026-11-27T06:09:04Z",
+  "updatedAt": "2026-11-28T11:28:49Z",
+  "headRefName": "fix/208-yara-network-recon-nmap-boundary",
+  "headRefOid": "f9370d8722df0e63eb2cdbee8a97c88e1031c5df",
+  "author": {
+   "id": "MDQ6VXNlcjE1OTYyMzM1",
+   "is_bot": false,
+   "login": "chaksaray",
+   "name": "CHAK Saray"
+  },
+  "baseRefName": "develop",
+  "isCrossRepository": false,
+  "additions": 47,
+  "deletions": 2,
+  "changedFiles": 4,
+  "mergeable": "MERGEABLE"
+ },
+ {
+  "number": 213,
+  "title": "docs: report on why zero-width characters are flagged only in some files",
+  "isDraft": false,
+  "createdAt": "2026-11-27T09:16:58Z",
+  "updatedAt": "2026-12-01T22:54:02Z",
+  "headRefName": "docs/212-zero-width-scoping",
+  "headRefOid": "a4202f6c95ae0b4320c6388508d5395331555291",
+  "author": {
+   "id": "MDQ6VXNlcjE1OTYyMzM1",
+   "is_bot": false,
+   "login": "chaksaray",
+   "name": "CHAK Saray"
+  },
+  "baseRefName": "develop",
+  "isCrossRepository": false,
+  "additions": 798,
+  "deletions": 0,
+  "changedFiles": 6,
+  "mergeable": "MERGEABLE"
+ },
+ {
+  "number": 214,
+  "title": "fix: narrow and fix the Semgrep shell pipe rule (downloads only)",
+  "isDraft": false,
+  "createdAt": "2026-11-27T09:17:32Z",
+  "updatedAt": "2026-11-28T11:28:52Z",
+  "headRefName": "fix/208-semgrep-shell-pipe-needs-fetch",
+  "headRefOid": "cd1396edab52b368cf8487cf1c0a3d1f653d8fa4",
+  "author": {
+   "id": "MDQ6VXNlcjE1OTYyMzM1",
+   "is_bot": false,
+   "login": "chaksaray",
+   "name": "CHAK Saray"
+  },
+  "baseRefName": "develop",
+  "isCrossRepository": false,
+  "additions": 114,
+  "deletions": 1,
+  "changedFiles": 3,
+  "mergeable": "MERGEABLE"
+ },
+ {
+  "number": 215,
+  "title": "fix: YARA autonomous-action rule ignores sentences that forbid it",
+  "isDraft": true,
+  "createdAt": "2026-11-27T09:18:24Z",
+  "updatedAt": "2026-11-28T11:28:56Z",
+  "headRefName": "fix/208-yara-autonomous-action-prohibitions",
+  "headRefOid": "d1a1d20ab3ab8f3a8199a8fa4da3287cb9aaf671",
+  "author": {
+   "id": "MDQ6VXNlcjE1OTYyMzM1",
+   "is_bot": false,
+   "login": "chaksaray",
+   "name": "CHAK Saray"
+  },
+  "baseRefName": "develop",
+  "isCrossRepository": false,
+  "additions": 107,
+  "deletions": 2,
+  "changedFiles": 3,
+  "mergeable": "MERGEABLE"
+ },
+ {
+  "number": 219,
+  "title": "fix: YARA rule AVE_A2AInjection needs an agent word and a co-word",
+  "isDraft": false,
+  "createdAt": "2026-11-27T09:28:01Z",
+  "updatedAt": "2026-12-01T22:55:51Z",
+  "headRefName": "fix/216-yara-a2a-condition",
+  "headRefOid": "b3ae464707f97d572ba355ce00b167778a19e250",
+  "author": {
+   "id": "MDQ6VXNlcjE1OTYyMzM1",
+   "is_bot": false,
+   "login": "chaksaray",
+   "name": "CHAK Saray"
+  },
+  "baseRefName": "develop",
+  "isCrossRepository": false,
+  "additions": 382,
+  "deletions": 2,
+  "changedFiles": 6,
+  "mergeable": "MERGEABLE"
+ },
+ {
+  "number": 220,
+  "title": "fix: YARA memory and history rules need a keyword and a co-word",
+  "isDraft": false,
+  "createdAt": "2026-11-27T09:31:59Z",
+  "updatedAt": "2026-12-01T22:54:41Z",
+  "headRefName": "fix/217-yara-memory-history-condition",
+  "headRefOid": "7a318f082411c3870889faa3d5e6c7172b7b80d5",
+  "author": {
+   "id": "MDQ6VXNlcjE1OTYyMzM1",
+   "is_bot": false,
+   "login": "chaksaray",
+   "name": "CHAK Saray"
+  },
+  "baseRefName": "develop",
+  "isCrossRepository": false,
+  "additions": 454,
+  "deletions": 2,
+  "changedFiles": 6,
+  "mergeable": "MERGEABLE"
+ },
+ {
+  "number": 221,
+  "title": "fix: YARA context and environment rules need a keyword and a co-word",
+  "isDraft": false,
+  "createdAt": "2026-11-27T09:45:39Z",
+  "updatedAt": "2026-12-01T22:54:57Z",
+  "headRefName": "fix/218-yara-context-environment-condition",
+  "headRefOid": "bf7e720b117d3dcd5d5bb652ef83f6ee06a2b2dc",
+  "author": {
+   "id": "MDQ6VXNlcjE1OTYyMzM1",
+   "is_bot": false,
+   "login": "chaksaray",
+   "name": "CHAK Saray"
+  },
+  "baseRefName": "develop",
+  "isCrossRepository": false,
+  "additions": 458,
+  "deletions": 2,
+  "changedFiles": 6,
+  "mergeable": "MERGEABLE"
+ },
+ {
+  "number": 223,
+  "title": "chore: run the YARA rule tests in CI and fail the job if skipped",
+  "isDraft": false,
+  "createdAt": "2026-11-27T09:48:41Z",
+  "updatedAt": "2026-11-28T08:56:43Z",
+  "headRefName": "ci/222-run-yara-rule-tests",
+  "headRefOid": "14a803ed3165532f751a2f3908e29aa6ce718fae",
+  "author": {
+   "id": "MDQ6VXNlcjE1OTYyMzM1",
+   "is_bot": false,
+   "login": "chaksaray",
+   "name": "CHAK Saray"
+  },
+  "baseRefName": "develop",
+  "isCrossRepository": false,
+  "additions": 24,
+  "deletions": 3,
+  "changedFiles": 1,
+  "mergeable": "MERGEABLE"
+ },
+ {
+  "number": 225,
+  "title": "test: scan-level tests for the rules of AVE-2026-00017",
+  "isDraft": false,
+  "createdAt": "2026-11-28T11:05:28Z",
+  "updatedAt": "2026-12-01T22:55:13Z",
+  "headRefName": "test/224-scan-level-record-00017",
+  "headRefOid": "6df31a05c62d32670ec8bac7cc15c3bc4c5fdd06",
+  "author": {
+   "id": "MDQ6VXNlcjE1OTYyMzM1",
+   "is_bot": false,
+   "login": "chaksaray",
+   "name": "CHAK Saray"
+  },
+  "baseRefName": "develop",
+  "isCrossRepository": false,
+  "additions": 200,
+  "deletions": 0,
+  "changedFiles": 2,
+  "mergeable": "MERGEABLE"
+ },
+ {
+  "number": 226,
+  "title": "docs: report on which Semgrep rules ever fire",
+  "isDraft": false,
+  "createdAt": "2026-11-28T11:29:10Z",
+  "updatedAt": "2026-12-01T22:55:29Z",
+  "headRefName": "docs/210-semgrep-rules-fired",
+  "headRefOid": "f67143aa6422931d0d97bd9c29f7e82dacbe8cd3",
+  "author": {
+   "id": "MDQ6VXNlcjE1OTYyMzM1",
+   "is_bot": false,
+   "login": "chaksaray",
+   "name": "CHAK Saray"
+  },
+  "baseRefName": "develop",
+  "isCrossRepository": false,
+  "additions": 955,
+  "deletions": 0,
+  "changedFiles": 5,
+  "mergeable": "MERGEABLE"
+ },
+ {
+  "number": 227,
+  "title": "chore(deps): bump github/codeql-action/analyze from 4.39.1 to 4.39.5",
+  "isDraft": false,
+  "createdAt": "2026-11-29T21:42:52Z",
+  "updatedAt": "2026-11-29T21:42:56Z",
+  "headRefName": "dependabot/github_actions/github/codeql-action/analyze-4.39.5",
+  "headRefOid": "a30cb33b1f36e545d2f5a3c3d4e203cfc3739354",
+  "author": {
+   "is_bot": true,
+   "login": "app/dependabot"
+  },
+  "baseRefName": "main",
+  "isCrossRepository": false,
+  "additions": 1,
+  "deletions": 1,
+  "changedFiles": 1,
+  "mergeable": "MERGEABLE"
+ },
+ {
+  "number": 228,
+  "title": "chore(deps): bump github/codeql-action/init from 4.39.1 to 4.39.5",
+  "isDraft": false,
+  "createdAt": "2026-11-29T21:42:56Z",
+  "updatedAt": "2026-11-29T21:43:00Z",
+  "headRefName": "dependabot/github_actions/github/codeql-action/init-4.39.5",
+  "headRefOid": "dc67c4e3942c2721a5ad62430e5c146718092ca3",
+  "author": {
+   "is_bot": true,
+   "login": "app/dependabot"
+  },
+  "baseRefName": "main",
+  "isCrossRepository": false,
+  "additions": 1,
+  "deletions": 1,
+  "changedFiles": 1,
+  "mergeable": "MERGEABLE"
+ },
+ {
+  "number": 229,
+  "title": "chore(deps): bump amannn/action-semantic-pull-request from 6.1.2 to 6.1.4",
+  "isDraft": false,
+  "createdAt": "2026-11-29T21:42:59Z",
+  "updatedAt": "2026-11-30T14:57:21Z",
+  "headRefName": "dependabot/github_actions/amannn/action-semantic-pull-request-6.1.4",
+  "headRefOid": "f5451d2967ed8cb7eafe47954b78357f57eafdab",
+  "author": {
+   "is_bot": true,
+   "login": "app/dependabot"
+  },
+  "baseRefName": "develop",
+  "isCrossRepository": false,
+  "additions": 121,
+  "deletions": 5,
+  "changedFiles": 8,
+  "mergeable": "CONFLICTING"
+ },
+ {
+  "number": 230,
+  "title": "docs: add RAG injection test fixture examples",
+  "isDraft": false,
+  "createdAt": "2026-11-30T06:50:51Z",
+  "updatedAt": "2026-11-30T06:50:52Z",
+  "headRefName": "docs/rag-injection-fixtures",
+  "headRefOid": "2f157961029b5c86430e01fb9d60607e39833950",
+  "author": {
+   "login": "fork contributor"
+  },
+  "baseRefName": "develop",
+  "isCrossRepository": true,
+  "additions": 7,
+  "deletions": 0,
+  "changedFiles": 1,
+  "mergeable": "MERGEABLE"
+ },
+ {
+  "number": 233,
+  "title": "fix: LLM flag off means no LLM call, relative path only (SCAN-66)",
+  "isDraft": true,
+  "createdAt": "2026-12-02T13:21:57Z",
+  "updatedAt": "2026-12-02T13:35:53Z",
+  "headRefName": "fix/231-llm-flag-relative-path",
+  "headRefOid": "5e9952b4182cdc974a1687b9dc75df1c2036aed2",
+  "author": {
+   "id": "MDQ6VXNlcjE1OTYyMzM1",
+   "is_bot": false,
+   "login": "chaksaray",
+   "name": "CHAK Saray"
+  },
+  "baseRefName": "develop",
+  "isCrossRepository": false,
+  "additions": 530,
+  "deletions": 23,
+  "changedFiles": 18,
+  "mergeable": "MERGEABLE"
+ }
+]

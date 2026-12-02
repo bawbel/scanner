@@ -1,0 +1,546 @@
+{
+ "base": "origin/develop 7b95f24",
+ "per_pr": {
+  "149": {
+   "base": "origin/develop",
+   "behind": 0,
+   "ahead": 5,
+   "conflicts": [],
+   "vs_develop": null
+  },
+  "157": {
+   "base": "origin/develop",
+   "behind": 0,
+   "ahead": 4,
+   "conflicts": [],
+   "vs_develop": null
+  },
+  "164": {
+   "base": "origin/develop",
+   "behind": 0,
+   "ahead": 6,
+   "conflicts": [],
+   "vs_develop": null
+  },
+  "166": {
+   "base": "origin/develop",
+   "behind": 0,
+   "ahead": 6,
+   "conflicts": [],
+   "vs_develop": null
+  },
+  "180": {
+   "base": "origin/develop",
+   "behind": 0,
+   "ahead": 5,
+   "conflicts": [],
+   "vs_develop": null
+  },
+  "185": {
+   "base": "origin/develop",
+   "behind": 0,
+   "ahead": 7,
+   "conflicts": [],
+   "vs_develop": null
+  },
+  "187": {
+   "base": "origin/develop",
+   "behind": 0,
+   "ahead": 2,
+   "conflicts": [],
+   "vs_develop": null
+  },
+  "191": {
+   "base": "origin/develop",
+   "behind": 0,
+   "ahead": 2,
+   "conflicts": [],
+   "vs_develop": null
+  },
+  "193": {
+   "base": "origin/develop",
+   "behind": 0,
+   "ahead": 2,
+   "conflicts": [],
+   "vs_develop": null
+  },
+  "196": {
+   "base": "origin/develop",
+   "behind": 0,
+   "ahead": 4,
+   "conflicts": [],
+   "vs_develop": null
+  },
+  "197": {
+   "base": "origin/develop",
+   "behind": 0,
+   "ahead": 3,
+   "conflicts": [],
+   "vs_develop": null
+  },
+  "199": {
+   "base": "origin/develop",
+   "behind": 0,
+   "ahead": 3,
+   "conflicts": [],
+   "vs_develop": null
+  },
+  "202": {
+   "base": "origin/develop",
+   "behind": 0,
+   "ahead": 2,
+   "conflicts": [],
+   "vs_develop": null
+  },
+  "207": {
+   "base": "origin/develop",
+   "behind": 0,
+   "ahead": 3,
+   "conflicts": [],
+   "vs_develop": null
+  },
+  "211": {
+   "base": "origin/develop",
+   "behind": 4,
+   "ahead": 2,
+   "conflicts": [],
+   "vs_develop": null
+  },
+  "213": {
+   "base": "origin/develop",
+   "behind": 0,
+   "ahead": 4,
+   "conflicts": [],
+   "vs_develop": null
+  },
+  "214": {
+   "base": "origin/develop",
+   "behind": 4,
+   "ahead": 3,
+   "conflicts": [],
+   "vs_develop": null
+  },
+  "215": {
+   "base": "origin/develop",
+   "behind": 4,
+   "ahead": 2,
+   "conflicts": [],
+   "vs_develop": null
+  },
+  "219": {
+   "base": "origin/develop",
+   "behind": 0,
+   "ahead": 3,
+   "conflicts": [],
+   "vs_develop": null
+  },
+  "220": {
+   "base": "origin/develop",
+   "behind": 0,
+   "ahead": 3,
+   "conflicts": [],
+   "vs_develop": null
+  },
+  "221": {
+   "base": "origin/develop",
+   "behind": 0,
+   "ahead": 3,
+   "conflicts": [],
+   "vs_develop": null
+  },
+  "223": {
+   "base": "origin/develop",
+   "behind": 4,
+   "ahead": 2,
+   "conflicts": [],
+   "vs_develop": null
+  },
+  "225": {
+   "base": "origin/develop",
+   "behind": 0,
+   "ahead": 2,
+   "conflicts": [],
+   "vs_develop": null
+  },
+  "226": {
+   "base": "origin/develop",
+   "behind": 0,
+   "ahead": 2,
+   "conflicts": [],
+   "vs_develop": null
+  },
+  "227": {
+   "base": "origin/main",
+   "behind": 0,
+   "ahead": 1,
+   "conflicts": [],
+   "vs_develop": [
+    "CHANGELOG.md"
+   ]
+  },
+  "228": {
+   "base": "origin/main",
+   "behind": 0,
+   "ahead": 1,
+   "conflicts": [],
+   "vs_develop": [
+    "CHANGELOG.md"
+   ]
+  },
+  "229": {
+   "base": "origin/develop",
+   "behind": 38,
+   "ahead": 2,
+   "conflicts": [
+    ".github/workflows/pr-review.yml",
+    "CHANGELOG.md"
+   ],
+   "vs_develop": null
+  },
+  "230": {
+   "base": "origin/develop",
+   "behind": 4,
+   "ahead": 1,
+   "conflicts": [],
+   "vs_develop": null
+  },
+  "233": {
+   "base": "origin/develop",
+   "behind": 0,
+   "ahead": 4,
+   "conflicts": [],
+   "vs_develop": null
+  }
+ },
+ "pairs": {
+  "149-157": [
+   "CHANGELOG.md"
+  ],
+  "149-164": [
+   "CHANGELOG.md"
+  ],
+  "149-166": [
+   "CHANGELOG.md"
+  ],
+  "149-180": [
+   "CHANGELOG.md",
+   "scanner/cli/shared/formatters.py"
+  ],
+  "149-191": [
+   "README.md"
+  ],
+  "149-219": [
+   "scripts/README.md"
+  ],
+  "149-220": [
+   "scripts/README.md"
+  ],
+  "149-221": [
+   "scripts/README.md"
+  ],
+  "149-229": [
+   ".github/workflows/pr-review.yml",
+   "CHANGELOG.md"
+  ],
+  "149-233": [
+   "scanner/cli/cmd_report.py"
+  ],
+  "157-164": [
+   "CHANGELOG.md"
+  ],
+  "157-166": [
+   "CHANGELOG.md"
+  ],
+  "157-180": [
+   "CHANGELOG.md"
+  ],
+  "157-229": [
+   ".github/workflows/pr-review.yml",
+   "CHANGELOG.md"
+  ],
+  "164-166": [
+   "CHANGELOG.md"
+  ],
+  "164-180": [
+   "CHANGELOG.md"
+  ],
+  "164-229": [
+   ".github/workflows/pr-review.yml",
+   "CHANGELOG.md",
+   "docs/README.md"
+  ],
+  "166-180": [
+   "CHANGELOG.md"
+  ],
+  "166-229": [
+   ".github/workflows/pr-review.yml",
+   "CHANGELOG.md",
+   "README.md"
+  ],
+  "180-185": [
+   "scanner/cli/cmd_scan.py",
+   "scanner/cli/shared/formatters.py"
+  ],
+  "180-187": [
+   "scanner/cli/cmd_scan.py"
+  ],
+  "180-229": [
+   ".github/workflows/pr-review.yml",
+   "CHANGELOG.md"
+  ],
+  "180-233": [
+   "scanner/cli/cmd_scan.py"
+  ],
+  "185-191": [
+   "CHANGELOG.md"
+  ],
+  "185-193": [
+   "CHANGELOG.md"
+  ],
+  "185-196": [
+   "CHANGELOG.md"
+  ],
+  "185-197": [
+   "CHANGELOG.md"
+  ],
+  "185-207": [
+   "CHANGELOG.md"
+  ],
+  "185-213": [
+   "CHANGELOG.md"
+  ],
+  "185-225": [
+   "CHANGELOG.md"
+  ],
+  "185-226": [
+   "CHANGELOG.md"
+  ],
+  "185-229": [
+   ".github/workflows/pr-review.yml",
+   "CHANGELOG.md"
+  ],
+  "185-233": [
+   "scanner/cli/cmd_scan.py"
+  ],
+  "187-199": [
+   "CHANGELOG.md"
+  ],
+  "187-215": [
+   "CHANGELOG.md"
+  ],
+  "187-219": [
+   "CHANGELOG.md"
+  ],
+  "187-220": [
+   "CHANGELOG.md"
+  ],
+  "187-221": [
+   "CHANGELOG.md"
+  ],
+  "187-229": [
+   ".github/workflows/pr-review.yml",
+   "CHANGELOG.md"
+  ],
+  "191-193": [
+   "CHANGELOG.md"
+  ],
+  "191-196": [
+   "CHANGELOG.md"
+  ],
+  "191-197": [
+   "CHANGELOG.md"
+  ],
+  "191-207": [
+   "CHANGELOG.md"
+  ],
+  "191-213": [
+   "CHANGELOG.md"
+  ],
+  "191-225": [
+   "CHANGELOG.md"
+  ],
+  "191-226": [
+   "CHANGELOG.md"
+  ],
+  "191-229": [
+   ".github/workflows/pr-review.yml",
+   "CHANGELOG.md"
+  ],
+  "193-196": [
+   "CHANGELOG.md",
+   "docs/README.md"
+  ],
+  "193-197": [
+   "CHANGELOG.md",
+   "docs/README.md"
+  ],
+  "193-199": [
+   "docs/README.md"
+  ],
+  "193-207": [
+   "CHANGELOG.md"
+  ],
+  "193-213": [
+   "CHANGELOG.md"
+  ],
+  "193-225": [
+   "CHANGELOG.md"
+  ],
+  "193-226": [
+   "CHANGELOG.md"
+  ],
+  "193-229": [
+   ".github/workflows/pr-review.yml",
+   "CHANGELOG.md"
+  ],
+  "196-197": [
+   "CHANGELOG.md",
+   "docs/README.md"
+  ],
+  "196-199": [
+   "docs/README.md"
+  ],
+  "196-207": [
+   "CHANGELOG.md"
+  ],
+  "196-213": [
+   "CHANGELOG.md"
+  ],
+  "196-225": [
+   "CHANGELOG.md"
+  ],
+  "196-226": [
+   "CHANGELOG.md"
+  ],
+  "196-229": [
+   ".github/workflows/pr-review.yml",
+   "CHANGELOG.md"
+  ],
+  "197-199": [
+   "docs/README.md"
+  ],
+  "197-207": [
+   "CHANGELOG.md"
+  ],
+  "197-213": [
+   "CHANGELOG.md"
+  ],
+  "197-225": [
+   "CHANGELOG.md"
+  ],
+  "197-226": [
+   "CHANGELOG.md"
+  ],
+  "197-229": [
+   ".github/workflows/pr-review.yml",
+   "CHANGELOG.md"
+  ],
+  "199-215": [
+   "CHANGELOG.md"
+  ],
+  "199-219": [
+   "CHANGELOG.md"
+  ],
+  "199-220": [
+   "CHANGELOG.md"
+  ],
+  "199-221": [
+   "CHANGELOG.md"
+  ],
+  "199-229": [
+   ".github/workflows/pr-review.yml",
+   "CHANGELOG.md"
+  ],
+  "202-211": [
+   "CHANGELOG.md"
+  ],
+  "202-229": [
+   ".github/workflows/pr-review.yml",
+   "CHANGELOG.md"
+  ],
+  "207-213": [
+   "CHANGELOG.md"
+  ],
+  "207-225": [
+   "CHANGELOG.md"
+  ],
+  "207-226": [
+   "CHANGELOG.md"
+  ],
+  "207-229": [
+   ".github/workflows/pr-review.yml",
+   "CHANGELOG.md"
+  ],
+  "211-229": [
+   ".github/workflows/pr-review.yml"
+  ],
+  "213-225": [
+   "CHANGELOG.md"
+  ],
+  "213-226": [
+   "CHANGELOG.md",
+   "docs/README.md"
+  ],
+  "213-229": [
+   ".github/workflows/pr-review.yml",
+   "CHANGELOG.md"
+  ],
+  "214-229": [
+   ".github/workflows/pr-review.yml"
+  ],
+  "215-219": [
+   "CHANGELOG.md"
+  ],
+  "215-220": [
+   "CHANGELOG.md"
+  ],
+  "215-221": [
+   "CHANGELOG.md"
+  ],
+  "215-229": [
+   ".github/workflows/pr-review.yml"
+  ],
+  "219-220": [
+   "CHANGELOG.md"
+  ],
+  "219-221": [
+   "CHANGELOG.md"
+  ],
+  "219-229": [
+   ".github/workflows/pr-review.yml",
+   "CHANGELOG.md"
+  ],
+  "220-221": [
+   "CHANGELOG.md"
+  ],
+  "220-229": [
+   ".github/workflows/pr-review.yml",
+   "CHANGELOG.md"
+  ],
+  "221-229": [
+   ".github/workflows/pr-review.yml",
+   "CHANGELOG.md"
+  ],
+  "223-229": [
+   ".github/workflows/pr-review.yml"
+  ],
+  "225-226": [
+   "CHANGELOG.md"
+  ],
+  "225-229": [
+   ".github/workflows/pr-review.yml",
+   "CHANGELOG.md"
+  ],
+  "226-229": [
+   ".github/workflows/pr-review.yml",
+   "CHANGELOG.md"
+  ],
+  "229-230": [
+   ".github/workflows/pr-review.yml"
+  ],
+  "229-233": [
+   ".github/workflows/pr-review.yml",
+   "CHANGELOG.md"
+  ]
+ }
+}
