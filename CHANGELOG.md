@@ -118,6 +118,15 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- The Magika engine's dangerous-type list held four keys that are not labels of any supported
+  Magika version, so those types never matched. `python_pyc` is now `pythonbytecode`, `pe32` and
+  `pe64` are now `pebin`, and `jsp` is removed because Magika has no such label. With Magika installed, a Python bytecode file or a Windows executable handed to
+  `scan()` now gets `bawbel-content-type-dangerous`, and the text engines are skipped for it (#186).
+
+- A directory scan now lists `.MD` and other upper case names, and `.markdown` and `.toml`, in
+  `scan`, `chain`, `creds`, `report` and `--watch`. It matched `*.md`, `*.json`, `*.yaml`,
+  `*.yml` and `*.txt` case-sensitively. With Magika installed, a `.toml` file that Magika does not
+  label `toml` gets `bawbel-content-type-mismatch` (#186).
 - One pattern of `bawbel-hardcoded-credential` took time proportional to the square of a line's length, so a file with one long line could stall a scan for minutes. It now starts a match only at the start of a word and takes linear time, and it matches the same text. `docs/INGEST-LIMITS.md` states the limits that exist and the ones that do not (#198).
 - The YARA rules `AVE_ContextManipulation` (AVE-2026-00023) and `AVE_EnvManipulation`
   (AVE-2026-00035) fired on their keyword alone: each condition put its words in quotes, which YARA
