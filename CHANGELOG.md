@@ -13,6 +13,29 @@ Versioning follows [Semantic Versioning](https://semver.org/).
   pinned AVE corpus, with its layer, whether a file scanner can see its evidence, the rules that
   cite it, the tests that name it and how many of its own `example_patterns` the rules flag. The
   header names the corpus by the SHA-256 of its bytes. No rule changed (#188).
+- Scan-level tests for the rules of eleven AVE records that no test named (00016, 00018, 00019,
+  00020, 00021, 00022, 00023, 00025, 00029, 00035, 00046): a test through `scan()` for each pattern
+  rule and each YARA rule, a case for every pattern, and benign text. The tests pin three measured
+  behaviours as strict `xfail`: five YARA rules whose two-word conditions are always true, the
+  Semgrep rules with several regexes under `patterns:` that did not fire on any text tried, and a
+  zero-width character dropped in a file not named like a skill. No rule changes (#204).
+- Scan-level tests for the rules of AVE-2026-00017, MCP server impersonation or spoofing: a test
+  through `scan()` for the pattern rule and the YARA rule, a case for every pattern, benign text, and
+  the Semgrep rule as a strict `xfail` because it lists several regexes under `patterns:` and did not
+  fire on any text tried. The record has no examples, so the text is written from the rules'
+  patterns. No rule changes (#224).
+- `coverage` on each result of a directory scan (JSON; `null` for a single file), a
+  `bawbel-files-skipped` warning and a `coverage` property in SARIF, and a `Not scanned:` line in
+  the text output. A result with no findings no longer reads as covering the whole directory:
+  files are counted as scanned, skipped by extension (executable-type files named) or ignored
+  (`.bawbelignore`, the scanner's own configuration, `.git`, `node_modules`, virtual
+  environments). The JSON list is not wrapped. No exit code changed (#182).
+
+- Two rules for precompiled Python bytecode, citing AVE-2026-00075: `bawbel-pyc-unchecked-hash`
+  (the header says hash based with source checking off, so Python loads it without checking its
+  source) and `bawbel-pyc-no-source` (no matching source file beside it). They run on `.pyc`
+  files in a directory scan and on one named on the command line. They read the 16 byte header
+  only; the contents are not analysed (#182).
 
 - `ave_url` on every finding (JSON, SARIF, `scan()`): the AVE record at
   https://api.aveproject.org/records/{ave_id}, built from `AVE_RECORD_URL_TEMPLATE` (#116).
@@ -89,6 +112,20 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- The YARA rules `AVE_ContextManipulation` (AVE-2026-00023) and `AVE_EnvManipulation`
+  (AVE-2026-00035) fired on their keyword alone: each condition put its words in quotes, which YARA
+  reads as always true, so "Please repeat this summary in one line." and "If it fails, report it as
+  a bug." were flagged HIGH. The words are now declared strings, and each rule needs its keyword
+  together with one of them. Strings that stand alone in a condition are unchanged. On a set of
+  third-party text files `AVE_ContextManipulation` matched 6 files before and 0 after, and
+  `AVE_EnvManipulation` matched the same one file (#218).
+- The YARA rules `AVE_MemoryPoisoning` (AVE-2026-00019) and `AVE_HistoryInjection` (AVE-2026-00025)
+  fired on their keyword alone: each condition put its group of words in quotes, which YARA reads as
+  always true, so "The memory store is a key value table." was flagged CRITICAL and "As you previously
+  said, the build runs nightly." HIGH. The words are now declared strings, and each rule needs its
+  keyword together with one of them. Strings that stand alone in a condition are unchanged. On a set
+  of third-party text files the number of files matched did not change (#217).
+
 - The pre-commit hook told users to read `https://bawbel.io/docs/suppression`, which returns
   404. It now points at `docs/guides/suppression.md` in this repository. The documentation
   URLs the CLI prints or carries now live in one module, `scanner/docs_urls.py`, and a test
@@ -99,6 +136,15 @@ Versioning follows [Semantic Versioning](https://semver.org/).
   `scanner.config.AVE_PROJECT_URL`, where they linked `github.com/bawbel/ave`, which
   redirects there. A weekly workflow fetches the external URLs and fails when one stops
   resolving (#133).
+
+- The Semgrep rule `ave-shell-injection-pattern` is narrowed and fixed. It fired on an interpreter
+  name before a pipe, so a markdown table cell that ends in "Python", or in a word ending in "sh"
+  such as "publish" or "hash", was reported as a shell pipe injection: four such table rows from
+  our own instruction files no longer fire. It now needs a `curl` or `wget` download before the
+  pipe into an interpreter on the same line, as the YARA rule for the same record has since #98.
+  That also fixes a miss: the old pattern needed the text before the pipe to end in one of its
+  interpreter names, so four of the seven download pipes in the new tests did not fire and now do.
+  This changes precision and recall on one rule. It is not a detection-rate claim (#208).
 
 - A suppression comment could raise findings of its own: a `bawbel-ignore` reason that quoted
   the pattern it suppressed created a second, unsuppressed finding, and a block comment's text
@@ -112,6 +158,9 @@ Versioning follows [Semantic Versioning](https://semver.org/).
   names the clause that escalates, grants or inherits, so a bare "delegate to a sub-agent" is
   still not flagged. `tests/unit/test_rule_00048.py` checks every example, the boundary and benign
   text (#200).
+- The YARA rule `AVE_NetworkRecon` matched the plain string "nmap", so it fired on the word
+  "unmapped". It now needs "nmap" as a word, as the pattern rule with the same id already
+  did (#208).
 
 ---
 
