@@ -13,6 +13,11 @@ Versioning follows [Semantic Versioning](https://semver.org/).
   pinned AVE corpus, with its layer, whether a file scanner can see its evidence, the rules that
   cite it, the tests that name it and how many of its own `example_patterns` the rules flag. The
   header names the corpus by the SHA-256 of its bytes. No rule changed (#188).
+- A report of how often each Semgrep rule fires, on third-party text files and on every AVE
+  example, with the script that produces it (`docs/reports/SEMGREP-RULES-FIRED.md`,
+  `scripts/semgrep_rule_firing.py`). It finds that the rules written with several regexes under
+  `patterns:` did not fire on either set, and says which public lines count them. It changes no
+  rule (#210).
 - `docs/DATA-EGRESS.md` and `tests/unit/test_no_network.py`: what leaves the machine for each engine,
   option and command, and a test that the core scan makes no network attempt, with a control that
   shows the guard works. Findings the checks produced are reported in the document and not changed:
