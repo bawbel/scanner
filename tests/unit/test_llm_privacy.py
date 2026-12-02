@@ -6,8 +6,9 @@ The rules these tests hold the scanner to:
     imports litellm nor calls it, with the network blocked
   - the meta-analyzer sends a path relative to the scan root, never an absolute path (an
     absolute path carries the user name)
-  - litellm is imported with LITELLM_LOCAL_MODEL_COST_MAP=True already set, from each place
-    that imports it, so the import makes no network call to fetch its price list
+  - litellm is imported with LITELLM_LOCAL_MODEL_COST_MAP=True already set when the user has not
+    set it, from each place that imports it, so the import makes no network call to fetch its
+    price list. A value the user did set is left as it was
 
 Every check runs in a child process, so the module-level settings are read the way a user's
 environment sets them. litellm is replaced by a fake module that writes each import and each
@@ -273,6 +274,8 @@ class TestPayloadPath:
 
 # ── 3. litellm is imported with its price list kept local ────────────────────
 
+COST_MAP_ENV = "LITELLM_LOCAL_MODEL_COST_MAP"
+
 IMPORT_SITES = {
     "llm_engine": (
         "from scanner.engines import llm_engine\n"
@@ -290,6 +293,7 @@ IMPORT_SITES = {
         )
         meta_analyzer._call_llm([finding], "one\\n", os.environ["TEST_FILE"], "markdown")
         """),
+    "scanner.utils.import_litellm": "from scanner.utils import import_litellm\nimport_litellm()\n",
     "bawbel version": textwrap.dedent("""
         from scanner.cli import cli
 
@@ -315,41 +319,83 @@ class TestLitellmImport:
             "was imported, so litellm fetches its price list from the network"
         )
 
-    def test_a_caller_setting_of_false_does_not_bring_the_fetch_back(self, tmp_path, project):
+    @pytest.mark.parametrize("site", sorted(IMPORT_SITES))
+    @pytest.mark.parametrize("value", ["False", "0", "True"])
+    def test_a_value_the_user_set_is_left_as_it_was(self, tmp_path, project, site, value):
+        """The user's own setting wins: the variable is set only when it is unset."""
         _, doc = project
-        env = {**LLM_ON, "TEST_FILE": str(doc), "LITELLM_LOCAL_MODEL_COST_MAP": "False"}
-        code, records, _, done = run_child(tmp_path, META_ANALYSIS, env, block_network=False)
+        env = {**LLM_ON, "TEST_FILE": str(doc), COST_MAP_ENV: value}
+        code, records, _, done = run_child(tmp_path, IMPORT_SITES[site], env, block_network=False)
         assert code == 0, done.stderr
-        assert [r for r in records if r["event"] == "import"][0]["cost_map"] == "True"
+        imports = [r for r in records if r["event"] == "import"]
+        assert imports, f"{site} never imported litellm, so the test checks nothing"
+        assert imports[0]["cost_map"] == value, (
+            f"{site}: the user set {COST_MAP_ENV}={value!r} and litellm saw "
+            f"{imports[0]['cost_map']!r}"
+        )
 
-    def test_importing_the_real_litellm_makes_no_request_for_the_price_list(self, tmp_path):
+    def test_the_variable_stays_in_the_process_as_the_user_set_it(self, tmp_path):
+        code_text = (
+            "import os\n"
+            "from scanner.utils import import_litellm\n"
+            "import_litellm()\n"
+            f"print('COST_MAP=' + repr(os.environ.get('{COST_MAP_ENV}')))\n"
+        )
+        for value, shown in ((None, "'True'"), ("False", "'False'")):
+            env = {} if value is None else {COST_MAP_ENV: value}
+            code, _, _, done = run_child(tmp_path, code_text, env, block_network=False)
+            assert code == 0, done.stderr
+            assert f"COST_MAP={shown}" in done.stdout, (value, done.stdout)
+
+
+def price_list_requests(tmp_path, code_text):
+    """Run code_text with the real litellm and a local price-list URL. Returns (requests, run)."""
+    requests = []
+
+    class Handler(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):  # noqa: N802 - the name http.server calls
+            requests.append(self.path)
+            self.send_response(404)
+            self.end_headers()
+
+        do_HEAD = do_GET
+
+        def log_message(self, *args):  # silence the server
+            pass
+
+    server = http.server.HTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        url = f"http://127.0.0.1:{server.server_port}/model_prices.json"
+        code, _, _, done = run_child(
+            tmp_path,
+            code_text,
+            {"LITELLM_MODEL_COST_MAP_URL": url},
+            with_fake=False,
+            block_network=False,
+        )
+    finally:
+        server.shutdown()
+    assert code == 0, done.stderr
+    return requests
+
+
+class TestTheRealLitellm:
+    """The real library, with the variable unset. Skipped when litellm is not installed."""
+
+    @pytest.fixture(autouse=True)
+    def _real_litellm(self):
         pytest.importorskip("litellm")
-        requests = []
 
-        class Handler(http.server.BaseHTTPRequestHandler):
-            def do_GET(self):  # noqa: N802 - the name http.server calls
-                requests.append(self.path)
-                self.send_response(404)
-                self.end_headers()
+    def test_the_control_a_plain_import_with_the_variable_unset_makes_a_request(self, tmp_path):
+        """If this found no request, the zero below would prove nothing."""
+        assert price_list_requests(tmp_path, "import litellm\n") != []
 
-            do_HEAD = do_GET
+    def test_the_helper_with_the_variable_unset_makes_zero_requests(self, tmp_path):
+        code_text = "from scanner.utils import import_litellm\nimport_litellm()\n"
+        assert price_list_requests(tmp_path, code_text) == []
 
-            def log_message(self, *args):  # silence the server
-                pass
-
-        server = http.server.HTTPServer(("127.0.0.1", 0), Handler)
-        threading.Thread(target=server.serve_forever, daemon=True).start()
-        try:
-            url = f"http://127.0.0.1:{server.server_port}/model_prices.json"
-            # `bawbel version` imports litellm to report whether Stage 2 is installed.
-            code, _, _, done = run_child(
-                tmp_path,
-                IMPORT_SITES["bawbel version"],
-                {"LITELLM_MODEL_COST_MAP_URL": url},
-                with_fake=False,
-                block_network=False,
-            )
-        finally:
-            server.shutdown()
-        assert code == 0, done.stderr
+    def test_bawbel_version_with_the_variable_unset_makes_zero_requests(self, tmp_path):
+        # `bawbel version` imports litellm to report whether Stage 2 is installed.
+        requests = price_list_requests(tmp_path, IMPORT_SITES["bawbel version"])
         assert requests == [], f"importing litellm requested {requests} from the price-list URL"
