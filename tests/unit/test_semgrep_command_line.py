@@ -295,6 +295,13 @@ def test_bawbel_version_starts_semgrep_with_the_version_check_off(semgrep_calls_
     assert env.get("SEMGREP_ENABLE_VERSION_CHECK") == "0", env.get("SEMGREP_ENABLE_VERSION_CHECK")
 
 
+def test_the_rest_of_the_callers_environment_is_kept(semgrep_calls_of_bawbel_version):
+    """With PATH lost, semgrep would not be found and `bawbel version` would say it is not installed."""
+    env = semgrep_calls_of_bawbel_version.kwargs.get("env") or {}
+    assert env.get("PATH") == os.environ.get("PATH")
+    assert env.get("HOME") == os.environ.get("HOME")
+
+
 def test_a_caller_who_turns_the_version_check_on_does_not_change_it(monkeypatch):
     monkeypatch.setenv("SEMGREP_ENABLE_VERSION_CHECK", "1")
     from click.testing import CliRunner
