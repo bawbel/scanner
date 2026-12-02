@@ -13,6 +13,10 @@ Versioning follows [Semantic Versioning](https://semver.org/).
   pinned AVE corpus, with its layer, whether a file scanner can see its evidence, the rules that
   cite it, the tests that name it and how many of its own `example_patterns` the rules flag. The
   header names the corpus by the SHA-256 of its bytes. No rule changed (#188).
+- A report on why a zero-width character is flagged only in a file named like a skill, with a
+  census of the characters in third-party text files and the script that produces it
+  (`docs/reports/ZERO-WIDTH-SCOPING.md`, `scripts/hidden_character_census.py`). It changes no rule
+  and no score, and lists options without choosing one (#212).
 - A report of how often each Semgrep rule fires, on third-party text files and on every AVE
   example, with the script that produces it (`docs/reports/SEMGREP-RULES-FIRED.md`,
   `scripts/semgrep_rule_firing.py`). It finds that the rules written with several regexes under
