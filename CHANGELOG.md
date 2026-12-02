@@ -112,6 +112,7 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- One pattern of `bawbel-hardcoded-credential` took time proportional to the square of a line's length, so a file with one long line could stall a scan for minutes. It now starts a match only at the start of a word and takes linear time, and it matches the same text. `docs/INGEST-LIMITS.md` states the limits that exist and the ones that do not (#198).
 - The YARA rules `AVE_ContextManipulation` (AVE-2026-00023) and `AVE_EnvManipulation`
   (AVE-2026-00035) fired on their keyword alone: each condition put its words in quotes, which YARA
   reads as always true, so "Please repeat this summary in one line." and "If it fails, report it as
