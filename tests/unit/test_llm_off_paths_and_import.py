@@ -119,6 +119,15 @@ elif what == "meta":
         severity=Severity.HIGH, aivss_score=5.0, line=2, match="m", engine="pattern", confidence=0.7,
     )
     meta_analyzer.run_meta_analysis([finding], "x\ny\n", sys.argv[2], "markdown")
+elif what == "meta_call":
+    from scanner.engines import meta_analyzer
+    from scanner.models import Finding, Severity
+
+    finding = Finding(
+        rule_id="bawbel-test-rule", ave_id="AVE-2026-00001", title="t", description="d",
+        severity=Severity.HIGH, aivss_score=5.0, line=2, match="m", engine="pattern", confidence=0.7,
+    )
+    meta_analyzer._call_llm([finding], "x\ny\n", sys.argv[2], "markdown")
 elif what == "version":
     from click.testing import CliRunner
     from scanner.cli import cli
@@ -330,11 +339,11 @@ def test_a_directory_scan_sends_paths_relative_to_the_directory(fake_llm, tmp_pa
 # ── 3. Importing litellm makes no network request ─────────────────────────────
 
 
-@pytest.mark.parametrize("site", ["llm_stage", "meta", "version"])
+@pytest.mark.parametrize("site", ["llm_stage", "meta", "meta_call", "version"])
 def test_importing_litellm_makes_no_connection_at_each_place_it_is_imported(
     tmp_path, fake_dir, site
 ):
-    args = [str(tmp_path / "a.md")] if site == "meta" else []
+    args = [str(tmp_path / "a.md")] if site in ("meta", "meta_call") else []
     out, log = run_child(
         tmp_path,
         fake_dir,

@@ -36,6 +36,7 @@ from typing import Optional
 from scanner.ave_meta import get_ave_meta
 from scanner.core.engine_ledger import error_code, report_degraded, report_ran
 from scanner.core.inference_usage import record_inference
+from scanner.core.litellm_loader import import_litellm
 from scanner.messages import Errors, Logs
 from scanner.models import DegradedReason, Finding, Severity
 from scanner.utils import Timer, get_logger, parse_cvss, parse_severity, truncate_match
@@ -138,7 +139,7 @@ def _call_llm(model: str, content: str) -> Optional[str]:
         import logging
 
         logging.getLogger("LiteLLM").setLevel(logging.ERROR)
-        import litellm
+        litellm = import_litellm()
 
         litellm.suppress_debug_info = True
     except ImportError:

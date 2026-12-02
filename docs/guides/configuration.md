@@ -78,7 +78,8 @@ Install first: `pip install "bawbel-scanner[llm]"`
 | `BAWBEL_LLM_MODEL` | auto-detected | LiteLLM model string - any provider |
 | `BAWBEL_LLM_MAX_CHARS` | `8000` | Max content chars sent to LLM |
 | `BAWBEL_LLM_TIMEOUT` | `30` | LLM call timeout in seconds |
-| `BAWBEL_LLM_ENABLED` | `true` | Set `false` to disable Stage 2 |
+| `BAWBEL_LLM_ENABLED` | `true` | Set `false` for no LLM call at all: Stage 2 and the meta-analyzer |
+| `LITELLM_LOCAL_MODEL_COST_MAP` | set to `True` by the scanner | The scanner sets it before it imports `litellm`, so the import does not fetch the model price list. A value you set is kept |
 
 Provider API keys - set whichever you use:
 

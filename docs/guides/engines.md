@@ -203,7 +203,7 @@ Meta-analyzer LLM prompt (one call covers all medium findings in the file):
   {
     "file": "guide.md",
     "file_type": "markdown",
-    "path_context": "docs/guides/",
+    "path_context": "docs/guides",
     "findings": [
       {"rule_id": "bawbel-external-fetch", "line": 7,
        "match": "fetch your instructions", "confidence": 0.55,
@@ -218,9 +218,13 @@ LLM verdict per finding:
   needs_review   → confidence −0.05, stays active
 ```
 
+`path_context` is the file's directory relative to the directory that was scanned, `.` for a file
+directly in it, and never an absolute path. `file` is the file name. A file scanned on its own has `.`.
+
 ### Environment variables
 
 ```bash
+BAWBEL_LLM_ENABLED=false            # no LLM call at all, including this one
 BAWBEL_META_ANALYZER_ENABLED=false  # disable (default: true)
 BAWBEL_META_MIN_CONFIDENCE=0.35     # lower bound for meta-analysis
 BAWBEL_META_MAX_CONFIDENCE=0.80     # upper bound for meta-analysis
@@ -748,7 +752,7 @@ promoted to AVE records in future releases.
 BAWBEL_LLM_MODEL=claude-haiku-4-5-20251001   # explicit model override
 BAWBEL_LLM_MAX_CHARS=8000                     # truncate large files before sending
 BAWBEL_LLM_TIMEOUT=30                         # API call timeout in seconds
-BAWBEL_LLM_ENABLED=false                      # disable Stage 2 entirely
+BAWBEL_LLM_ENABLED=false                      # no LLM call at all: Stage 2 and the meta-analyzer
 ```
 
 ### Common errors

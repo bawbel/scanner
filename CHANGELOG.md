@@ -89,6 +89,21 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- `BAWBEL_LLM_ENABLED=false` now means no LLM call at all. The LLM stage honoured it, but the
+  meta-analyzer, which reviews findings with a confidence between 0.35 and 0.80, read only its own
+  switch, so a user who turned the LLM off still sent a request whenever a provider key was set. It now
+  returns before it imports `litellm` or reads a key (#232).
+
+- The meta-analyzer no longer sends the absolute path of the file's directory. It sends the
+  directory relative to the directory that was scanned (`.` for a file directly in it), because an
+  absolute path carries the user's name and the layout of their machine. `scan()` takes an optional
+  `scan_root` for this, and the commands that scan a directory pass it (#232).
+
+- Importing `litellm` made a network request: it fetched its model price list from a public URL, in
+  the LLM stage, in the meta-analyzer and in `bawbel version`, before any key was checked. The
+  scanner now sets `LITELLM_LOCAL_MODEL_COST_MAP=True` in the process before every import of
+  `litellm`, in one place, `scanner/core/litellm_loader.py`. A value you set is kept (#232).
+
 - The pre-commit hook told users to read `https://bawbel.io/docs/suppression`, which returns
   404. It now points at `docs/guides/suppression.md` in this repository. The documentation
   URLs the CLI prints or carries now live in one module, `scanner/docs_urls.py`, and a test

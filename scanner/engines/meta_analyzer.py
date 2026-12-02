@@ -33,8 +33,10 @@ import json
 import logging as _logging
 import os
 from pathlib import Path
+from typing import Optional
 
 from scanner.core.inference_usage import record_inference
+from scanner.core.litellm_loader import import_litellm
 from scanner.models import Finding
 from scanner.utils import Timer, get_logger
 
@@ -80,11 +82,32 @@ Each object: {"rule_id": "...", "verdict": "real|false_positive|needs_review",
 """
 
 
+def _llm_switched_off() -> bool:
+    """BAWBEL_LLM_ENABLED=false: the user asked for no LLM call at all. The same test as the LLM stage."""
+    return os.environ.get("BAWBEL_LLM_ENABLED", "true").lower() == "false"
+
+
+def _relative_directory(file_path: str, scan_root: Optional[str]) -> str:
+    """The file's directory relative to the scan root, in POSIX form: "." for the root itself.
+
+    Never absolute: an absolute path carries the user's name and the layout of their machine. With
+    no scan root, the root is the file's own directory, so the answer is ".". A file outside the
+    scan root, or a path that cannot be resolved, also gives ".".
+    """
+    path = Path(file_path)
+    root = Path(scan_root) if scan_root else path.parent
+    try:
+        return path.parent.resolve().relative_to(root.resolve()).as_posix()
+    except (ValueError, OSError):
+        return "."
+
+
 def run_meta_analysis(
     findings: list[Finding],
     content: str,
     file_path: str,
     magika_label: str = "unknown",
+    scan_root: Optional[str] = None,
 ) -> list[Finding]:
     """
     Run meta-analysis FP filter on medium-confidence findings.
@@ -95,8 +118,10 @@ def run_meta_analysis(
     Args:
         findings:     All findings after confidence scoring (active only).
         content:      Raw file content string.
-        file_path:    Resolved absolute path.
+        file_path:    Resolved absolute path. Only its name and its directory relative to
+                      scan_root are sent, never the absolute path.
         magika_label: Content type from Magika Stage 0 (if available).
+        scan_root:    The directory that was scanned. None means the file's own directory.
 
     Returns:
         Updated findings list with verdicts applied.
@@ -105,13 +130,17 @@ def run_meta_analysis(
     if not META_ANALYZER_ENABLED:
         return findings
 
+    if _llm_switched_off():
+        log.debug("Meta-analyzer: BAWBEL_LLM_ENABLED=false - no LLM call")
+        return findings
+
     medium = [f for f in findings if META_MIN_CONFIDENCE <= f.confidence <= META_MAX_CONFIDENCE]
 
     if not medium:
         return findings
 
     try:
-        import litellm  # optional  # noqa: PLC0415,F401
+        import_litellm()  # optional
     except ImportError:
         log.debug("Meta-analyzer: litellm not installed - skipping FP filter")
         return findings
@@ -137,7 +166,7 @@ def run_meta_analysis(
     )
 
     with Timer() as t:
-        verdicts = _call_llm(medium, content, file_path, magika_label)
+        verdicts = _call_llm(medium, content, file_path, magika_label, scan_root)
 
     if verdicts is None:
         return findings
@@ -179,9 +208,10 @@ def _call_llm(
     content: str,
     file_path: str,
     magika_label: str,
+    scan_root: Optional[str] = None,
 ) -> list[dict] | None:
     """Build the enriched context package and call the LLM."""
-    import litellm  # noqa: PLC0415,F401
+    litellm = import_litellm()
 
     path = Path(file_path)
 
@@ -214,7 +244,7 @@ def _call_llm(
         {
             "file": path.name,
             "file_type": magika_label,
-            "path_context": str(path.parent),
+            "path_context": _relative_directory(file_path, scan_root),
             "total_lines": len(content_lines),
             "findings": findings_context,
         },

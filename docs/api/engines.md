@@ -185,8 +185,14 @@ run_meta_analysis(
     findings: list[Finding],
     content: str,
     file_path: str,
+    magika_label: str = "unknown",
+    scan_root: Optional[str] = None,
 ) -> list[Finding]
 ```
+
+Returns the findings unchanged, with no call, when `BAWBEL_LLM_ENABLED=false`. `scan_root` is the
+directory that was scanned: the request carries the file's name and its directory relative to
+`scan_root` (`.` if it is None), never an absolute path.
 
 Takes the findings from static engines and returns a possibly smaller list after
 LLM-based false-positive classification. Only called when LLM is configured and

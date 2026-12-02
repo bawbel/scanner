@@ -7,6 +7,7 @@ Prints the scanner version and detection engine status.
 import click
 
 from scanner.cli.shared import console, print_banner
+from scanner.core.litellm_loader import import_litellm
 from scanner.docs_urls import AVE_STANDARD, DOCS_HOME, display_text
 
 
@@ -66,7 +67,7 @@ def version_cmd() -> None:
         _litellm_log = _logging.getLogger("LiteLLM")
         _prior_level = _litellm_log.level
         _litellm_log.setLevel(_logging.ERROR)
-        import litellm  # noqa: F401
+        import_litellm()
 
         _litellm_log.setLevel(_prior_level)
 

@@ -111,7 +111,9 @@ def creds_cmd(
         print_banner()
 
     for f in files:
-        result = scan(str(f), no_ignore=no_ignore)
+        result = scan(
+            str(f), no_ignore=no_ignore, scan_root=str(path_obj) if path_obj.is_dir() else None
+        )
         # Filter to credential findings only - keep suppressed intact for audit
         result.findings = [fi for fi in result.findings if _is_cred_finding(fi)]
         results.append(result)

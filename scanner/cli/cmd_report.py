@@ -83,7 +83,9 @@ def report_cmd(path: str, fmt: str, no_ignore: bool, recursive: bool) -> None:
         print_banner()
 
     for f in files:
-        result = scan(str(f), no_ignore=no_ignore)
+        result = scan(
+            str(f), no_ignore=no_ignore, scan_root=str(path_obj) if path_obj.is_dir() else None
+        )
         results.append(result)
         if result.findings:
             any_findings = True
