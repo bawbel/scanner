@@ -320,9 +320,12 @@ class TestLitellmImport:
         )
 
     @pytest.mark.parametrize("site", sorted(IMPORT_SITES))
-    @pytest.mark.parametrize("value", ["False", "0", "True"])
+    @pytest.mark.parametrize(
+        "value", ["False", "0", "True", ""], ids=["False", "0", "True", "empty"]
+    )
     def test_a_value_the_user_set_is_left_as_it_was(self, tmp_path, project, site, value):
-        """The user's own setting wins: the variable is set only when it is unset."""
+        """The user's own setting wins: the variable is set only when it is unset, and an empty
+        value is a value the user set."""
         _, doc = project
         env = {**LLM_ON, "TEST_FILE": str(doc), COST_MAP_ENV: value}
         code, records, _, done = run_child(tmp_path, IMPORT_SITES[site], env, block_network=False)

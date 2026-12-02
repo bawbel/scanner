@@ -436,11 +436,12 @@ class LlmPrivacy:
         Import and return litellm, with its price list kept local.
 
         litellm fetches its model price list over the network at import unless
-        LITELLM_LOCAL_MODEL_COST_MAP is "True", so it is set, in this process, first. It is set
-        whatever the caller had: an importing scanner makes no network call (DEC-73).
+        LITELLM_LOCAL_MODEL_COST_MAP is "True", so it is set to "True", in this process, first.
+        It is set only when it is unset: a value the user set, "False" for example, is respected.
+        It has no effect if litellm was already imported by the program that called the scanner.
         Raises ImportError when litellm is not installed, as `import litellm` does.
         """
-        os.environ[LITELLM_LOCAL_COST_MAP_ENV] = "True"
+        os.environ.setdefault(LITELLM_LOCAL_COST_MAP_ENV, "True")
         import litellm  # noqa: PLC0415
 
         return litellm
