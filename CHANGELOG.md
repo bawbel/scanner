@@ -95,6 +95,10 @@ Versioning follows [Semantic Versioning](https://semver.org/).
   with a specification for "files not scanned" fields and three costed options. It changes no
   behaviour. `tests/test_unscanned_file_types.py` pins the gap as strict `xfail` cases that use
   one harmless sentence and no payload (#177).
+- `scanner/py.typed`, the `Typing :: Typed` classifier, and a non-blocking `Type Check` CI job that
+  runs mypy. Code that imports `scanner` and is checked with mypy no longer gets "module is
+  installed, but missing library stubs or py.typed marker". The package's own annotations now
+  reach consumers, and mypy reports findings in them that the CI job does not yet fail on (#156).
 
 ### Changed
 
