@@ -89,6 +89,13 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- The Semgrep engine is started with `--metrics=off` and `--disable-version-check`. Started with neither,
+  Semgrep looked up `semgrep.dev` for a version check on every scan, and, for a caller who is logged in
+  or has `SEMGREP_SEND_METRICS=on`, reached `metrics.semgrep.dev` as well (measured with Semgrep 1.186.0,
+  offline, with a logger of name lookups and connection attempts: 4 attempts as started, 5 with a login
+  or metrics on, 0 with the two options in every case). The scanner still passes the caller's
+  environment to Semgrep unchanged. Found in #195 (#209).
+
 - The pre-commit hook told users to read `https://bawbel.io/docs/suppression`, which returns
   404. It now points at `docs/guides/suppression.md` in this repository. The documentation
   URLs the CLI prints or carries now live in one module, `scanner/docs_urls.py`, and a test
