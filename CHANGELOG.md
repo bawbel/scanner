@@ -13,6 +13,12 @@ Versioning follows [Semantic Versioning](https://semver.org/).
   pinned AVE corpus, with its layer, whether a file scanner can see its evidence, the rules that
   cite it, the tests that name it and how many of its own `example_patterns` the rules flag. The
   header names the corpus by the SHA-256 of its bytes. No rule changed (#188).
+- `docs/DATA-EGRESS.md` and `tests/unit/test_no_network.py`: what leaves the machine for each engine,
+  option and command, and a test that the core scan makes no network attempt, with a control that
+  shows the guard works. Findings the checks produced are reported in the document and not changed:
+  the meta-analyzer is not stopped by `BAWBEL_LLM_ENABLED=false` and sends the directory path of the
+  file, Semgrep makes name lookups with its default settings, and importing `litellm` fetches a
+  public price list (#195).
 - Scan-level tests for the rules of eleven AVE records that no test named (00016, 00018, 00019,
   00020, 00021, 00022, 00023, 00025, 00029, 00035, 00046): a test through `scan()` for each pattern
   rule and each YARA rule, a case for every pattern, and benign text. The tests pin three measured
