@@ -95,6 +95,11 @@ Versioning follows [Semantic Versioning](https://semver.org/).
   with a specification for "files not scanned" fields and three costed options. It changes no
   behaviour. `tests/test_unscanned_file_types.py` pins the gap as strict `xfail` cases that use
   one harmless sentence and no payload (#177).
+- A `test-platforms` CI job: the core install and the same test markers on macOS and Windows, for
+  each Python version `test` uses. A macOS failure fails the run. A Windows failure does not, so
+  Windows is reported only. The README
+  has a `Supported platforms` table written from the results, which lists an extra only where a job
+  runs it (#165).
 
 ### Changed
 
