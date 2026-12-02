@@ -15,10 +15,16 @@ from scanner.scanner import scan, SEVERITY_SCORES
 from scanner.cli.shared import (
     console,
     print_banner,
+    print_not_scanned,
     print_scan_result,
     print_json,
     print_sarif,
     worst_severity_score,
+)
+from scanner.cli.shared.coverage import (
+    add_bytecode_findings,
+    build_coverage,
+    bytecode_results,
 )
 from scanner.cli.shared.utils import (
     collect_files,
@@ -26,7 +32,7 @@ from scanner.cli.shared.utils import (
     missing_required_engines,
     parse_required_engines,
 )
-from scanner.config import EXIT_CODE_ENGINE_MISSING
+from scanner.config import EXIT_CODE_ENGINE_MISSING, SCANNED_EXTENSIONS
 from scanner.utils import resolve_path
 
 
@@ -60,7 +66,7 @@ def _run_watch(path: str, fmt: str, fail_on_severity: str, recursive: bool) -> N
         sys.exit(1)
     watch_dir = path_obj if path_obj.is_dir() else path_obj.parent
 
-    WATCHED_EXTS = {".md", ".yaml", ".yml", ".json", ".txt"}
+    WATCHED_EXTS = set(SCANNED_EXTENSIONS)
 
     def _do_scan(changed_path: str | None = None) -> None:
         target = changed_path or path
@@ -177,8 +183,19 @@ def scan_cmd(  # noqa: PLR0913
     files = collect_files(path_obj, recursive)
     scan_root = Path.cwd()
 
-    if not files:
+    # A directory scan says what it did not read (issue #182), and checks the header of any .pyc
+    # file. The contents of a .pyc file are not analysed.
+    coverage = None
+    bytecode = []
+    if path_obj.is_dir():
+        report = build_coverage(path_obj, recursive, files, no_ignore=no_ignore)
+        coverage = report.summary
+        bytecode = bytecode_results(report.pyc_paths)
+
+    if not files and not bytecode:
         console.print("[yellow]No scannable files found.[/]")
+        if fmt == "text":
+            print_not_scanned(coverage)
         sys.exit(0)
 
     results = []
@@ -187,6 +204,8 @@ def scan_cmd(  # noqa: PLR0913
 
     for f in files:
         result = scan(str(f), no_ignore=no_ignore, scan_root=str(collection_root(path_obj)))
+        if f.suffix.lower() == ".pyc":  # named on the command line: add the header findings
+            add_bytecode_findings(result, f, no_ignore=no_ignore)
         results.append(result)
         if fmt == "text":
             print_scan_result(
@@ -194,6 +213,16 @@ def scan_cmd(  # noqa: PLR0913
                 show_report_hint=(len(files) == 1),
                 scan_root=scan_root,
             )
+
+    for result in bytecode:
+        results.append(result)
+        if fmt == "text":
+            print_scan_result(result, show_report_hint=False, scan_root=scan_root)
+
+    for result in results:
+        result.coverage = coverage
+    if fmt == "text":
+        print_not_scanned(coverage)
 
     if fmt == "json":
         print_json(results)
