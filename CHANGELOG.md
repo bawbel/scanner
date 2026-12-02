@@ -127,6 +127,14 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- `bawbel version` starts Semgrep with `semgrep --version`, which looked up `semgrep.dev` for a version
+  check, with or without a login (4 attempts, measured with Semgrep 1.186.0 and 1.60.0, the lowest
+  version `pyproject.toml` allows, offline, with a logger of name lookups and connection attempts). The
+  call now sets `SEMGREP_ENABLE_VERSION_CHECK=0` in its environment, on top of the caller's, and the
+  lookups stop (0 attempts on both). An environment setting is used and not
+  `--disable-version-check`, because a Semgrep that does not know a setting ignores it, where one that
+  does not know an option would refuse the call (#236).
+
 - The Magika engine's dangerous-type list held four keys that are not labels of any supported
   Magika version, so those types never matched. `python_pyc` is now `pythonbytecode`, `pe32` and
   `pe64` are now `pebin`, and `jsp` is removed because Magika has no such label. With Magika installed, a Python bytecode file or a Windows executable handed to

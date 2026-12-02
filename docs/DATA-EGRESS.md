@@ -82,7 +82,7 @@ Off unless `BAWBEL_SANDBOX_ENABLED=true`. Read from `scanner/engines/sandbox_eng
 
 - `scan-server-card` and `ssc` fetch a server card from the URL given (`scanner/fetcher.py`). The request carries the scanner's name and version as its user agent (CODE, NOT RUN).
 - `conform` takes a URL, or a server name that it looks up in the MCP registry at `https://registry.modelcontextprotocol.io` unless `BAWBEL_MCP_REGISTRY_URL` is set (`scanner/cli/cmd_conform.py`) (CODE, NOT RUN).
-- `bawbel version` runs `semgrep --version` and `docker info` on the machine and imports `litellm` if it is installed, to report whether each is there. The import is the request described under "Importing `litellm`".
+- `bawbel version` runs `semgrep --version` and `docker info` on the machine and imports `litellm` if it is installed, to report whether each is there. The Semgrep call has `SEMGREP_ENABLE_VERSION_CHECK=0` in its environment, on top of the caller's: without it, `semgrep --version` made 4 attempts to reach `semgrep.dev`, with or without a login, and with it 0 (VERIFIED with Semgrep 1.186.0 and 1.60.0, `tests/unit/test_semgrep_version_check.py`). The `litellm` import is the one described under "Importing `litellm`".
 
 ## The opt-in false-positive signal
 
