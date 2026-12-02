@@ -13,6 +13,11 @@ Versioning follows [Semantic Versioning](https://semver.org/).
   pinned AVE corpus, with its layer, whether a file scanner can see its evidence, the rules that
   cite it, the tests that name it and how many of its own `example_patterns` the rules flag. The
   header names the corpus by the SHA-256 of its bytes. No rule changed (#188).
+- Scan-level tests for the rules of AVE-2026-00017, MCP server impersonation or spoofing: a test
+  through `scan()` for the pattern rule and the YARA rule, a case for every pattern, benign text, and
+  the Semgrep rule as a strict `xfail` because it lists several regexes under `patterns:` and did not
+  fire on any text tried. The record has no examples, so the text is written from the rules'
+  patterns. No rule changes (#224).
 - `coverage` on each result of a directory scan (JSON; `null` for a single file), a
   `bawbel-files-skipped` warning and a `coverage` property in SARIF, and a `Not scanned:` line in
   the text output. A result with no findings no longer reads as covering the whole directory:
