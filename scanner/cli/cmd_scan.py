@@ -22,6 +22,7 @@ from scanner.cli.shared import (
 )
 from scanner.cli.shared.utils import (
     collect_files,
+    collection_root,
     missing_required_engines,
     parse_required_engines,
 )
@@ -72,7 +73,7 @@ def _run_watch(path: str, fmt: str, fail_on_severity: str, recursive: bool) -> N
         console.print(f"\n[dim]{ts}[/]  [bold #1DB894]↺[/]  Re-scanning after change...\n")
         results = []
         for f in files:
-            result = scan(str(f))
+            result = scan(str(f), scan_root=str(watch_dir))
             results.append(result)
             if fmt == "text":
                 print_scan_result(result, show_report_hint=False)
@@ -185,7 +186,7 @@ def scan_cmd(  # noqa: PLR0913
         print_banner()
 
     for f in files:
-        result = scan(str(f), no_ignore=no_ignore)
+        result = scan(str(f), no_ignore=no_ignore, scan_root=str(collection_root(path_obj)))
         results.append(result)
         if fmt == "text":
             print_scan_result(

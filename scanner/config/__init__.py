@@ -39,6 +39,7 @@ from scanner.config.default import (
     LLM_MODEL,
     LLM_MAX_TOKENS,
     LLM_TIMEOUT,
+    LITELLM_LOCAL_COST_MAP_ENV,
     # Stage 3 Sandbox
     SANDBOX_ENABLED,
     SANDBOX_TIMEOUT,
@@ -73,6 +74,7 @@ __all__ = [
     "LLM_MODEL",
     "LLM_MAX_TOKENS",
     "LLM_TIMEOUT",
+    "LITELLM_LOCAL_COST_MAP_ENV",
     "SANDBOX_ENABLED",
     "SANDBOX_TIMEOUT",
     "EXIT_CODE_FINDINGS",

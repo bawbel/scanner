@@ -5,7 +5,7 @@
 ```python
 from scanner import scan
 
-result = scan(file_path, no_ignore=False)
+result = scan(file_path, no_ignore=False, scan_root=None)
 ```
 
 The main entry point. Scans a single file and returns a `ScanResult`.
@@ -16,6 +16,7 @@ The main entry point. Scans a single file and returns a `ScanResult`.
 |---|---|---|---|
 | `file_path` | `str` | required | Absolute or relative path to the component file |
 | `no_ignore` | `bool` | `False` | If `True`, disables all suppression (inline, block, .bawbelignore, FP pipeline) |
+| `scan_root` | `str` or `None` | `None` | The directory the scan started from. The LLM meta-analyzer's prompt carries the file name and the file's directory relative to it, never an absolute path. `None`: the file's own directory |
 
 ### Returns
 

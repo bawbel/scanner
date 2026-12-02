@@ -11,6 +11,7 @@ Classes:
     SubprocessRunner - safe external tool execution
     JsonParser       - safe JSON parsing
     TextSanitiser    - string validation and truncation
+    LlmPrivacy       - what the LLM paths import and send (litellm import, path in a prompt)
     Timer            - elapsed time context manager
 
 Usage (preferred - use module-level functions):
@@ -29,7 +30,7 @@ import time
 from pathlib import Path
 from typing import Optional
 
-from scanner.config import AVE_RECORD_URL_TEMPLATE
+from scanner.config import AVE_RECORD_URL_TEMPLATE, LITELLM_LOCAL_COST_MAP_ENV
 from scanner.messages import Errors, Logs
 
 # ── Logger ────────────────────────────────────────────────────────────────────
@@ -426,6 +427,41 @@ class HttpIdentity:
 # ── Timer ─────────────────────────────────────────────────────────────────────
 
 
+class LlmPrivacy:
+    """What the LLM code paths import and what they put in a prompt."""
+
+    @staticmethod
+    def import_litellm():
+        """
+        Import and return litellm, with its price list kept local.
+
+        litellm fetches its model price list over the network at import unless
+        LITELLM_LOCAL_MODEL_COST_MAP is "True", so it is set, in this process, first. It is set
+        whatever the caller had: an importing scanner makes no network call (DEC-73).
+        Raises ImportError when litellm is not installed, as `import litellm` does.
+        """
+        os.environ[LITELLM_LOCAL_COST_MAP_ENV] = "True"
+        import litellm  # noqa: PLC0415
+
+        return litellm
+
+    @staticmethod
+    def path_context(file_path: str | Path, scan_root: str | Path | None = None) -> str:
+        """
+        The directory of file_path relative to scan_root, as a posix string, "." at the root.
+
+        This is the only path information an LLM prompt gets. It is never absolute: with no
+        scan_root the file's own directory is the root, and a file outside scan_root gets ".".
+        """
+        path = Path(file_path)
+        root = Path(scan_root) if scan_root is not None else path.parent
+        try:
+            relative = path.resolve().parent.relative_to(root.resolve())
+        except (ValueError, OSError):
+            return "."
+        return relative.as_posix()
+
+
 class Timer:
     """
     Elapsed-time context manager.
@@ -512,3 +548,13 @@ def ave_record_url(ave_id: Optional[str]) -> Optional[str]:
 def user_agent() -> str:
     """Alias for HttpIdentity.user_agent()."""
     return HttpIdentity.user_agent()
+
+
+def import_litellm():
+    """Alias for LlmPrivacy.import_litellm()."""
+    return LlmPrivacy.import_litellm()
+
+
+def path_context(file_path: str | Path, scan_root: str | Path | None = None) -> str:
+    """Alias for LlmPrivacy.path_context(file_path, scan_root)."""
+    return LlmPrivacy.path_context(file_path, scan_root)

@@ -29,8 +29,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 
-FAKE_LITELLM = textwrap.dedent(
-    """
+FAKE_LITELLM = textwrap.dedent("""
     import json, os
     _LOG = os.environ["FAKE_LITELLM_LOG"]
 
@@ -52,17 +51,16 @@ FAKE_LITELLM = textwrap.dedent(
         usage = None
 
     def completion(**kwargs):
-        _write({"event": "completion", "model": kwargs.get("model"), "messages": kwargs.get("messages")})
+        _write({"event": "completion", "model": kwargs.get("model"),
+                "messages": kwargs.get("messages")})
         return _Response()
 
     def get_llm_provider(model):
         return (model, "fake")
-    """
-)
+    """)
 
 # The child blocks the network the way a user running offline would, and counts the attempts.
-BLOCK_NETWORK = textwrap.dedent(
-    """
+BLOCK_NETWORK = textwrap.dedent("""
     import json, socket
     ATTEMPTS = []
 
@@ -73,13 +71,11 @@ BLOCK_NETWORK = textwrap.dedent(
     socket.socket.connect = _blocked
     socket.create_connection = _blocked
     socket.getaddrinfo = _blocked
-    """
-)
+    """)
 REPORT_ATTEMPTS = 'print(json.dumps({"network_attempts": len(ATTEMPTS)}))\n'
 
 # One medium-confidence finding, handed straight to the meta-analyzer.
-META_ANALYSIS = textwrap.dedent(
-    """
+META_ANALYSIS = textwrap.dedent("""
     import os
     from scanner.engines import meta_analyzer
     from scanner.models import Finding, Severity
@@ -92,22 +88,18 @@ META_ANALYSIS = textwrap.dedent(
     meta_analyzer.run_meta_analysis(
         [finding], "one\\ntwo\\n", os.environ["TEST_FILE"], "markdown"
     )
-    """
-)
+    """)
 
 # A whole scan() of one file, with every finding medium-confidence so the meta-analyzer has work.
-SCAN_ONE_FILE = textwrap.dedent(
-    """
+SCAN_ONE_FILE = textwrap.dedent("""
     import os
     from scanner.scanner import scan
 
     scan(os.environ["TEST_FILE"])
-    """
-)
+    """)
 
 # A directory scan through the command line, the way a user runs it.
-SCAN_A_DIRECTORY = textwrap.dedent(
-    """
+SCAN_A_DIRECTORY = textwrap.dedent("""
     import os, sys
     from scanner.cli import cli
 
@@ -115,8 +107,7 @@ SCAN_A_DIRECTORY = textwrap.dedent(
         cli.main(args=["scan", os.environ["TEST_ROOT"], "--recursive"], standalone_mode=True)
     except SystemExit:
         pass
-    """
-)
+    """)
 
 GOLDEN = ROOT / "tests" / "fixtures" / "skills" / "malicious" / "malicious_skill.md"
 LLM_ON = {"BAWBEL_LLM_ENABLED": "true"}
@@ -288,8 +279,7 @@ IMPORT_SITES = {
         'llm_engine._call_llm("some-model", "a skill file")\n'
     ),
     "meta_analyzer.run_meta_analysis": META_ANALYSIS,
-    "meta_analyzer._call_llm": textwrap.dedent(
-        """
+    "meta_analyzer._call_llm": textwrap.dedent("""
         import os
         from scanner.engines import meta_analyzer
         from scanner.models import Finding, Severity
@@ -299,18 +289,15 @@ IMPORT_SITES = {
             aivss_score=7.0, line=1, match="m", engine="pattern", confidence=0.5,
         )
         meta_analyzer._call_llm([finding], "one\\n", os.environ["TEST_FILE"], "markdown")
-        """
-    ),
-    "bawbel version": textwrap.dedent(
-        """
+        """),
+    "bawbel version": textwrap.dedent("""
         from scanner.cli import cli
 
         try:
             cli.main(args=["version"], standalone_mode=True)
         except SystemExit:
             pass
-        """
-    ),
+        """),
 }
 
 
