@@ -8,6 +8,13 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- A test, `tests/unit/test_no_em_dash_in_repo_text.py`, fails when a file of the repository gains an
+  em dash. The repository held 301 in 59 files, so a file may not hold more than its entry in a baseline
+  of the 57 files that have them (outside `tests/fixtures/`), a file that is not listed may hold none, and
+  an entry that is higher than the file's real count fails too, so the numbers only go down. It lists files
+  with `git`, so a new file is checked before it is committed. `LANGUAGE.md` lost its 43 em dashes, each
+  replaced by a hyphen (#239).
+
 - `scripts/coverage_matrix.py`, `scripts/coverage_examples.py` and `scripts/coverage_render.py`, and
   the matrix they generate at `docs/reports/COVERAGE-MATRIX.md`: one row per active record of the
   pinned AVE corpus, with its layer, whether a file scanner can see its evidence, the rules that

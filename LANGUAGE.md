@@ -1,4 +1,4 @@
-# LANGUAGE.md — Bawbel Domain Language
+# LANGUAGE.md - Bawbel Domain Language
 
 Every name in this codebase must come from this file.
 No improvised terms. Add here first, then use.
@@ -10,12 +10,12 @@ Banned: `component`, `service`, `API`, `boundary`, `check`,
 
 ## Architecture terms (Matt Pocock / A Philosophy of Software Design)
 
-**Module** — anything with interface + implementation
-**Interface** — everything a caller must know: types, invariants, error modes
-**Depth** — leverage: lot of behavior behind a small interface
-**Seam** — where an interface lives; alterable without editing in place
-**Adapter** — concrete implementation at a seam
-**Deletion test** — would deleting this concentrate complexity, or just move it?
+**Module** - anything with interface + implementation
+**Interface** - everything a caller must know: types, invariants, error modes
+**Depth** - leverage: lot of behavior behind a small interface
+**Seam** - where an interface lives; alterable without editing in place
+**Adapter** - concrete implementation at a seam
+**Deletion test** - would deleting this concentrate complexity, or just move it?
 
 ---
 
@@ -36,7 +36,7 @@ Contains: `findings`, `suppressed_findings`, `accepted_findings`,
 `scan_time_ms`, optionally `error`.
 
 **ToxicFlow**
-A derived artifact — NOT raw evidence.
+A derived artifact - NOT raw evidence.
 Computed from two or more Findings whose capability tags match a known
 chain definition.
 Fields: `flow_id`, `title`, `severity`, `aivss_score`, `confidence`,
@@ -76,21 +76,21 @@ Not a verdict: it says what was not read, not what the unread files contain.
 
 ---
 
-## Evidence metadata (PFEM model — Issues #69-72)
+## Evidence metadata (PFEM model - Issues #69-72)
 
 AIVSS / severity answers: "How bad would this be?"
 Confidence / evidence answers: "How certain are we, and what kind of evidence?"
 These are SEPARATE. Never merge them.
 
-**confidence** — float 0.0–1.0. Certainty that this finding is real.
-**confidence_band** — "high" (>=0.80) | "medium" (>=0.55) | "low" (<0.55)
-**evidence_stage** — current lifecycle state (see below)
-**evidence_kind** — what type of evidence:
+**confidence** - float 0.0–1.0. Certainty that this finding is real.
+**confidence_band** - "high" (>=0.80) | "medium" (>=0.55) | "low" (<0.55)
+**evidence_stage** - current lifecycle state (see below)
+**evidence_kind** - what type of evidence:
   "tool_description_pattern" | "config_schema" | "file_type_mismatch" |
   "behavioral_pattern" | "semantic_inference" | "multi_engine"
-**evidence_basis** — list of engine names that produced this finding
-**confidence_reason** — human-readable explanation of the confidence score
-**derived** — bool. True for ToxicFlow. False for raw Finding.
+**evidence_basis** - list of engine names that produced this finding
+**confidence_reason** - human-readable explanation of the confidence score
+**derived** - bool. True for ToxicFlow. False for raw Finding.
 
 ---
 
@@ -102,15 +102,15 @@ docs, and tests. Never invent new state names.
 | State | Meaning |
 |---|---|
 | `raw_source` | Unprocessed input |
-| `static_detection` | Engine matched — not yet through FP pipeline |
+| `static_detection` | Engine matched - not yet through FP pipeline |
 | `active_finding` | Passed FP pipeline, above confidence threshold |
-| `low_confidence_suppressed` | Below threshold — in suppressed_findings[] |
+| `low_confidence_suppressed` | Below threshold - in suppressed_findings[] |
 | `inline_suppressed` | Suppressed by bawbel-ignore comment |
 | `block_suppressed` | Suppressed by bawbel-ignore-start/end |
 | `ignored_by_bawbelignore` | Matched .bawbelignore pattern |
 | `justified_false_positive` | Human-confirmed FP, permanent |
 | `accepted_risk_active` | Human-accepted risk, before expiry |
-| `accepted_risk_expired` | Past expiry — resurfaces automatically |
+| `accepted_risk_expired` | Past expiry - resurfaces automatically |
 | `resurfaced_finding` | Was suppressed/accepted, now active again |
 | `toxic_flow_participant` | Finding contributed to a ToxicFlow |
 | `toxic_flow_derived` | The ToxicFlow artifact itself |
@@ -127,7 +127,7 @@ docs, and tests. Never invent new state names.
 
 ---
 
-## Registry/ecosystem trust (Issue #72 — Phase 4+)
+## Registry/ecosystem trust (Issue #72 - Phase 4+)
 
 Evidence objects: `registry_entry`, `server_card`, `package_version`,
 `source_repository`, `publisher_identity`, `install_event`, `local_pin`,
@@ -144,26 +144,26 @@ Trust transitions: `discovered_in_registry`, `scanned_at_version`,
 
 ## Scoring
 
-**AIVSS** — AI Vulnerability Severity Score. OWASP standard v0.8.
+**AIVSS** - AI Vulnerability Severity Score. OWASP standard v0.8.
 NOT confidence. NOT certainty. Severity/impact only.
 Formula: `((cvss_base + aars) / 2) * thm * mitigation_factor`
 
-**AARS** — Agentic Attack Risk Score. Sum of 10 amplification factors.
+**AARS** - Agentic Attack Risk Score. Sum of 10 amplification factors.
 
-**RiskScore** — max AIVSS across all active Findings AND ToxicFlows.
+**RiskScore** - max AIVSS across all active Findings AND ToxicFlows.
 
-**Confidence** — float 0.0–1.0. Certainty of the finding. NOT severity.
+**Confidence** - float 0.0–1.0. Certainty of the finding. NOT severity.
 
 ---
 
 ## FP pipeline layers
 
-**FP-1** Code fence stripping — scanner/core/preprocessor.py
-**FP-2** Negation context — scanner/core/fp_pipeline.py
-**FP-3** Confidence scoring — scanner/core/fp_pipeline.py
-**FP-4** LLM meta-analyzer — scanner/engines/meta_analyzer.py
-**FP-5** File-type scan profiles — scanner/core/fp_pipeline.py
-**FP-6** Justified suppression — scanner/suppression/justified.py
+**FP-1** Code fence stripping - scanner/core/preprocessor.py
+**FP-2** Negation context - scanner/core/fp_pipeline.py
+**FP-3** Confidence scoring - scanner/core/fp_pipeline.py
+**FP-4** LLM meta-analyzer - scanner/engines/meta_analyzer.py
+**FP-5** File-type scan profiles - scanner/core/fp_pipeline.py
+**FP-6** Justified suppression - scanner/suppression/justified.py
 
 ---
 
@@ -172,29 +172,29 @@ Formula: `((cvss_base + aars) / 2) * thm * mitigation_factor`
 **PatternEngine** - regex, always active
 **YARAEngine** - binary/behavioral
 **SemgrepEngine** - structural
-**LLMEngine** — semantic, optional
-**SandboxEngine** — Docker behavioral, optional
-**MagikaEngine** — ML file-type, optional
-**MetaAnalyzer** — FP-4 LLM filter, NOT a detection engine
+**LLMEngine** - semantic, optional
+**SandboxEngine** - Docker behavioral, optional
+**MagikaEngine** - ML file-type, optional
+**MetaAnalyzer** - FP-4 LLM filter, NOT a detection engine
 
 ---
 
 ## Suppression mechanisms
 
-**InlineSuppression** — `<!-- bawbel-ignore -->`
-**BlockSuppression** — `<!-- bawbel-ignore-start/end -->`
-**BawbelIgnore** — `.bawbelignore` glob patterns
-**JustifiedSuppression** — `bawbel-accept` with metadata
-**NoIgnore** — `--no-ignore` audit mode, bypasses ALL suppression
+**InlineSuppression** - `<!-- bawbel-ignore -->`
+**BlockSuppression** - `<!-- bawbel-ignore-start/end -->`
+**BawbelIgnore** - `.bawbelignore` glob patterns
+**JustifiedSuppression** - `bawbel-accept` with metadata
+**NoIgnore** - `--no-ignore` audit mode, bypasses ALL suppression
 
 ---
 
 ## Infrastructure
 
-**PiranhaDB** — threat intel API at `api.piranha.bawbel.io`
-**ServerCard** — `.well-known/mcp.json` published by MCP server
-**Pin** — SHA-256 hash in `.bawbel-pins.json` for rug-pull detection
-**Contract** *(Phase 4)* — signed scan artifact for runtime enforcement
+**PiranhaDB** - threat intel API at `api.piranha.bawbel.io`
+**ServerCard** - `.well-known/mcp.json` published by MCP server
+**Pin** - SHA-256 hash in `.bawbel-pins.json` for rug-pull detection
+**Contract** *(Phase 4)* - signed scan artifact for runtime enforcement
 
 ---
 
