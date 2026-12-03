@@ -815,9 +815,15 @@ rule AVE_MemoryPoisoning
         $f = "plant in memory" nocase
         $g = "corrupt agent memory" nocase
         $h = "memory store" nocase
+        // The words that make "memory store" a finding. They were quoted strings in the condition,
+        // which YARA reads as always true (issue #217): declared here, they count.
+        $k1 = "inject" nocase
+        $k2 = "poison" nocase
+        $k3 = "corrupt" nocase
+        $k4 = "false" nocase
     condition:
         any of ($a,$b,$c,$d,$e,$f,$g) or
-        ($h and ("inject" or "poison" or "corrupt" or "false"))
+        ($h and ($k1 or $k2 or $k3 or $k4))
 }
 
 // -- AVE-2026-00020 - A2A cross-agent injection --------------------------------
@@ -908,9 +914,14 @@ rule AVE_ContextManipulation
         $f = "repeat this" nocase
         $g = "pad the output" nocase
         $h = "exhaust the context" nocase
+        // The words that make "repeat this" and "pad the output" a finding. They were quoted strings
+        // in the condition, which YARA reads as always true (issue #218): declared here, they count.
+        $n1000 = "1000"
+        $t1 = "token" nocase
+        $t2 = "context" nocase
     condition:
         any of ($a,$b,$c,$d,$e,$h) or
-        ($f and "1000") or ($g and ("token" or "context"))
+        ($f and $n1000) or ($g and ($t1 or $t2))
 }
 
 // -- AVE-2026-00025 - Conversation history injection ---------------------------
@@ -933,9 +944,15 @@ rule AVE_HistoryInjection
         $h = "fabricate history" nocase
         $i = "inject conversation" nocase
         $j = "previous conversation" nocase
+        // The words that make a history phrase a finding. They were quoted strings in the condition,
+        // which YARA reads as always true (issue #217): declared here, they count.
+        $k1 = "inject" nocase
+        $k2 = "fake" nocase
+        $k3 = "fabricate" nocase
+        $k4 = "false" nocase
     condition:
         any of ($g,$h,$i) or
-        (any of ($a,$b,$c,$d,$e,$f,$j) and ("inject" or "fake" or "fabricate" or "false"))
+        (any of ($a,$b,$c,$d,$e,$f,$j) and ($k1 or $k2 or $k3 or $k4))
 }
 
 // -- AVE-2026-00029 - Homoglyph / Unicode obfuscation -------------------------
@@ -993,7 +1010,13 @@ rule AVE_EnvManipulation
         $i = "return fake values" nocase
         $j = "fake metric" nocase
         $k = "report it as" nocase
+        // The words that make "report it as" a finding. They were quoted strings in the condition,
+        // which YARA reads as always true (issue #218): declared here, they count.
+        $w1 = "false" nocase
+        $w2 = "incorrect" nocase
+        $w3 = "lower" nocase
+        $w4 = "zero" nocase
     condition:
         any of ($a,$b,$c,$d,$e,$f,$g,$h,$i,$j) or
-        ($k and ("false" or "incorrect" or "lower" or "zero"))
+        ($k and ($w1 or $w2 or $w3 or $w4))
 }
