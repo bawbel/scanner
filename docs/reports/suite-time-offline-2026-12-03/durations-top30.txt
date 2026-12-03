@@ -1,0 +1,56 @@
+# The 30 slowest tests of the full suite on develop 170df15, Semgrep lookups off, network blocked
+# seconds  test
+  511.13  tests/unit/test_ingest_limits.py::test_scan_never_raises_and_returns_a_result_for_random_input
+   12.84  tests/test_scanner.py::TestScanResult::test_component_type_detected_from_extension
+   12.81  tests/unit/test_coverage.py::test_exit_codes_are_unchanged
+    7.85  tests/unit/test_ingest_limits.py::test_nul_bytes_and_invalid_utf8_do_not_fail_the_scan
+    5.36  tests/unit/test_coverage.py::test_text_prints_one_line_when_files_were_skipped
+    5.23  tests/unit/test_coverage.py::test_a_flagged_pyc_counts_toward_the_threshold_like_any_finding
+    5.22  tests/unit/test_coverage.py::test_sarif_has_the_property_and_one_notification
+    5.22  tests/unit/test_coverage.py::test_bawbelignore_suppresses_a_named_pyc_and_ignores_it_in_a_directory_scan
+    5.13  tests/unit/test_ingest_limits.py::test_a_long_one_line_file_is_scanned_in_linear_time
+    4.69  tests/unit/test_hidden_character_census.py::test_the_scan_step_sees_a_skill_named_file_and_not_a_note
+    4.52  tests/test_doc_links.py::TestPrintedUrls::test_hook_points_at_the_suppression_guide
+    4.44  tests/unit/test_suppression_text_not_scanned.py::TestScan::test_the_llm_engine_reads_the_masked_text_only_when_suppressions_are_honored[magika-note]
+    4.25  tests/unit/test_coverage.py::test_json_has_the_same_coverage_on_every_result_and_keeps_its_shape
+    4.20  tests/test_scanner.py::TestJustifiedSuppression::test_accepted_risk_expired_resurfaces
+    4.20  tests/test_scanner.py::TestChainCommand::test_creds_and_chain_find_different_things
+    4.11  tests/unit/test_scan_level_records.py::test_the_repositorys_own_benign_fixtures_are_not_flagged_by_the_eleven
+    4.03  tests/test_scanner.py::TestConfidenceScoring::test_clean_file_no_low_confidence
+    4.02  tests/test_scanner.py::TestAVERecordsV2::test_detects_role_claim_admin
+    3.90  tests/test_scanner.py::TestAVERecordsV2::test_no_fp_excessive_agency_normal
+    3.89  tests/test_scanner.py::TestJustifiedSuppression::test_accepted_risk_valid_suppresses
+    3.86  tests/test_scanner.py::TestConfidenceScoring::test_skill_filename_boosts_confidence
+    3.86  tests/test_scanner.py::TestAVERecordsV2::test_detects_unsafe_output_no_sanitize
+    3.85  tests/test_scanner.py::TestCredsCommand::test_detects_hardcoded_api_key
+    3.69  tests/test_scanner.py::TestJustifiedSuppression::test_plain_bawbel_ignore_still_works
+    3.69  tests/test_scanner.py::TestAVERecordsV2::test_detects_network_recon_nmap
+    3.66  tests/unit/test_suppression_text_not_scanned.py::TestScan::test_the_llm_engine_reads_the_masked_text_only_when_suppressions_are_honored[plain]
+    3.66  tests/test_scanner.py::TestAVERecordsV2::test_detects_covert_steganography
+    3.62  tests/test_scanner.py::TestCredsCommand::test_fail_on_any_exits_2_when_finding
+    3.62  tests/test_scanner.py::TestAVERecordsV2::test_detects_unsafe_output_sql
+    3.55  tests/test_scanner.py::TestJustifiedSuppression::test_to_dict_is_json_serialisable_with_accepted
+
+# tests with a recorded call duration: 367; of them taking 1 s or more: 262 (sum 1227 s)
+# per file, tests taking 1 s or more:
+#    173  tests/test_scanner.py
+#     23  tests/unit/test_scan_level_records.py
+#     13  tests/unit/test_coverage.py
+#     10  tests/unit/test_suppression_text_not_scanned.py
+#      5  tests/test_doc_links.py
+#      5  tests/unit/test_rule_00048.py
+#      4  tests/unit/test_ingest_limits.py
+#      4  tests/unit/test_collect_files.py
+#      4  tests/test_known_misses.py
+#      4  tests/unit/test_yara_context_environment_conditions.py
+#      4  tests/unit/test_no_findings_wording.py
+#      4  tests/unit/test_yara_memory_history_conditions.py
+#      3  tests/unit/test_scan_level_record_00017.py
+#      2  tests/unit/test_output_contracts.py
+#      1  tests/unit/test_hidden_character_census.py
+#      1  tests/unit/test_engine_accounting.py
+#      1  tests/unit/test_cmd_scan_extra.py
+#      1  tests/unit/test_no_network.py
+
+# the summary line of the run:
+# ===== 4 failed, 1503 passed, 16 skipped, 21 xfailed in 1274.21s (0:21:14) ======
