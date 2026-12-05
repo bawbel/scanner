@@ -292,9 +292,9 @@ def test_the_meta_analyzer_sends_nothing_without_a_provider(monkeypatch, fake_ll
 # ── Semgrep and the opt-in signal ─────────────────────────────────────────────
 
 
-def test_semgrep_is_started_without_flags_that_turn_off_its_own_network_use(monkeypatch, tmp_path):
-    """Describes current behaviour: the scanner passes Semgrep a local rule file and no metrics or
-    version-check flag. docs/DATA-EGRESS.md reports what Semgrep itself then does."""
+def test_semgrep_is_started_with_the_flags_that_turn_off_its_own_network_use(monkeypatch, tmp_path):
+    """The scanner passes Semgrep a local rule file and both flags (issue #209).
+    docs/DATA-EGRESS.md reports what Semgrep itself then does."""
     seen = {}
 
     def capture(args, timeout, label):
@@ -305,7 +305,7 @@ def test_semgrep_is_started_without_flags_that_turn_off_its_own_network_use(monk
     semgrep_engine.run_semgrep_scan(str(tmp_path / "a.md"), "text\n")
     args = seen["args"]
     assert args[0] == "semgrep" and "--config" in args
-    assert not any(a.startswith("--metrics") or a == "--disable-version-check" for a in args)
+    assert "--metrics=off" in args and "--disable-version-check" in args
 
 
 def test_the_false_positive_signal_sends_nothing_unless_a_url_is_set(monkeypatch):
