@@ -15,9 +15,9 @@ No claim is made for an engine or a command that was not tested. A statement abo
 | The core scan: `scan`, `report`, `creds` and `chain` with the pattern engine | Nothing | VERIFIED |
 | YARA and Magika, which run inside the scanner's process | Nothing. No network system call was made by the whole process tree | VERIFIED |
 | Semgrep, a separate command line the scanner starts | The scanner sends it nothing, and starts it with `--metrics=off` and `--disable-version-check`. Started that way it made no attempt to reach `semgrep.dev` or `metrics.semgrep.dev`, with a login and `SEMGREP_SEND_METRICS=on` in the caller's environment too (issue #209). What Semgrep would have sent was not observed | VERIFIED (the attempts), NOT RUN (the content) |
-| Importing `litellm`, which the LLM stage, the meta-analyzer and `bawbel version` do when it is installed | A request for a public file, its model price list, from `raw.githubusercontent.com`. No file content or path | VERIFIED |
+| Importing `litellm`, which the LLM stage, the meta-analyzer and `bawbel version` do when it is installed | Nothing, unless you set `LITELLM_LOCAL_MODEL_COST_MAP` to a value that allows it: the scanner sets it to `True` before it imports `litellm`, and keeps a value you set. `litellm` itself, with that variable unset or not `True`, requests its model price list, a public file, from `raw.githubusercontent.com`. No file content or path | VERIFIED with the real `litellm` and a local price-list URL |
 | The LLM stage | The whole file content, to the model provider you configure | VERIFIED with a stand-in for the provider library, NOT RUN against a provider |
-| The meta-analyzer (false-positive filter) | The file name, the absolute path of the file's directory, and for each reviewed finding its details and the lines around it, to the same provider. `BAWBEL_LLM_ENABLED=false` does not stop it | VERIFIED with a stand-in |
+| The meta-analyzer (false-positive filter) | The file name, the directory of the file relative to the scanned directory (`.` for a file directly in it, never an absolute path), and for each reviewed finding its details and the lines around it, to the same provider. `BAWBEL_LLM_ENABLED=false` stops it | VERIFIED with a stand-in |
 | The sandbox stage | Not run. The code can pull a container image from a registry and runs the content in a container | CODE, NOT RUN |
 | `scan-server-card`, `ssc` and `conform` | A request to the URL, or to the MCP registry, that you name | CODE, NOT RUN |
 | The opt-in false-positive signal | Five fields, only to a URL you set, only from `bawbel accept` | CODE and VERIFIED that nothing is sent without the URL |
@@ -68,13 +68,15 @@ When a model is configured (`BAWBEL_LLM_MODEL`, or a provider key in the environ
 
 ## The meta-analyzer
 
-The meta-analyzer reviews findings whose confidence is between 0.35 and 0.80 after the false-positive pipeline. It runs when `BAWBEL_META_ANALYZER_ENABLED` is not `false`, `litellm` is installed, and a provider key or `BAWBEL_LLM_MODEL` is set. **It does not read `BAWBEL_LLM_ENABLED`.** With that setting at `false` and a provider key set, one of 149 fixtures made a request in the stand-in run, and `BAWBEL_META_ANALYZER_ENABLED=false` made it zero (VERIFIED).
+The meta-analyzer reviews findings whose confidence is between 0.35 and 0.80 after the false-positive pipeline. It runs when `BAWBEL_META_ANALYZER_ENABLED` is not `false`, `BAWBEL_LLM_ENABLED` is not `false`, `litellm` is installed, and a provider key or `BAWBEL_LLM_MODEL` is set. **`BAWBEL_LLM_ENABLED=false` stops it**: it then returns before it imports `litellm` or reads a key, and makes no request (VERIFIED with a stand-in, `tests/unit/test_llm_privacy.py` and `tests/unit/test_no_network.py`). `BAWBEL_META_ANALYZER_ENABLED=false` stops it alone.
 
-The request, for each file, has: the file's name, the content type label, **the absolute path of the file's directory**, the number of lines, and for each reviewed finding its rule id, AVE id, title, severity, score, engine, line, the matched text, the confidence, and up to five lines of the file around it. VERIFIED with a stand-in; NOT RUN against a provider.
+The request, for each file, has: the file's name, the content type label, **the file's directory relative to the directory that was scanned (`.` for a file directly in it or scanned on its own), never an absolute path**, the number of lines, and for each reviewed finding its rule id, AVE id, title, severity, score, engine, line, the matched text, the confidence, and up to five lines of the file around it. VERIFIED with a stand-in; NOT RUN against a provider.
 
 ## Importing `litellm`
 
-Importing `litellm` makes it try to fetch its model price list, a public file, from `https://raw.githubusercontent.com/BerriAI/litellm/main/model_prices_and_context_window.json`, and fall back to a local copy when it cannot (VERIFIED: its own warning names the URL, and `strace` showed lookups through the DNS resolver, with the network disabled). Nothing from your files is in that request. The import happens when the LLM stage or the meta-analyzer starts, and in `bawbel version` whenever `litellm` is installed, **before any key is checked**. With `LITELLM_LOCAL_MODEL_COST_MAP=True` in the environment there was no warning and no connection attempt (VERIFIED).
+On its own, importing `litellm` makes it try to fetch its model price list, a public file, from `https://raw.githubusercontent.com/BerriAI/litellm/main/model_prices_and_context_window.json`, and fall back to a local copy when it cannot (VERIFIED: its own warning names the URL, and `strace` showed lookups through the DNS resolver, with the network disabled). Nothing from your files is in that request. With the real `litellm` 1.112.0 and a local URL for the list, a plain import made 1 request with `LITELLM_LOCAL_MODEL_COST_MAP` unset, 0 with `True` and 1 with `False` (VERIFIED).
+
+The scanner imports `litellm` in one place, `scanner/utils.py`, and sets `LITELLM_LOCAL_MODEL_COST_MAP=True` in the process first, only when the variable is unset. The import happens when the LLM stage or the meta-analyzer starts, and in `bawbel version` whenever `litellm` is installed, **before any key is checked**. Through that helper the real `litellm` made 0 requests (VERIFIED, `tests/unit/test_llm_privacy.py`). A value you set is kept, so `False` brings the request back. The setting has no effect if `litellm` was already imported by the program that called the scanner.
 
 ## The sandbox stage
 
@@ -95,11 +97,11 @@ Off unless `BAWBEL_SANDBOX_ENABLED=true`. Read from `scanner/engines/sandbox_eng
 | To stop | Set |
 |---|---|
 | the LLM stage | `BAWBEL_LLM_ENABLED=false`, or no model and no provider key |
-| the meta-analyzer | `BAWBEL_META_ANALYZER_ENABLED=false`, or no provider key and no `BAWBEL_LLM_MODEL`, or `litellm` not installed |
+| the meta-analyzer | `BAWBEL_LLM_ENABLED=false`, or `BAWBEL_META_ANALYZER_ENABLED=false`, or no provider key and no `BAWBEL_LLM_MODEL`, or `litellm` not installed |
 | Semgrep's own requests | `--metrics=off` and `--disable-version-check` on its command line, which the scanner passes; pass them too if you start `semgrep` yourself. `SEMGREP_ENABLE_VERSION_CHECK=0` stops the lookups of a default run. Only the flags were measured to close the login and `SEMGREP_SEND_METRICS=on` cases |
 | the sandbox stage | leave `BAWBEL_SANDBOX_ENABLED` unset |
 | the signal | leave `BAWBEL_PIRANHA_URL` unset |
-| `litellm`'s request for its price list | `LITELLM_LOCAL_MODEL_COST_MAP=True` in the environment of the scan |
+| `litellm`'s request for its price list | nothing: the scanner sets `LITELLM_LOCAL_MODEL_COST_MAP=True` itself. Leave it unset or `True`; a value you set, such as `False`, is kept |
 
 ## Where the code can reach the network
 
@@ -107,12 +109,13 @@ A test lists every module in `scanner/` that imports a network library, so a new
 
 | Module | Library | For |
 |---|---|---|
-| `scanner/engines/llm_engine.py` | `litellm` | the LLM stage |
-| `scanner/engines/meta_analyzer.py` | `litellm` | the meta-analyzer |
+| `scanner/utils.py` | `litellm` | the one import of `litellm`, `import_litellm()` |
+| `scanner/engines/llm_engine.py` | `litellm`, through `import_litellm()` | the LLM stage |
+| `scanner/engines/meta_analyzer.py` | `litellm`, through `import_litellm()` | the meta-analyzer |
+| `scanner/cli/cmd_version.py` | `litellm`, through `import_litellm()` | `bawbel version`, an import only |
 | `scanner/fetcher.py` | `urllib.request` | `scan-server-card` and `ssc` |
 | `scanner/cli/cmd_conform.py` | `urllib.request` | `conform` |
 | `scanner/suppression/justified.py` | `urllib.request` | the opt-in signal |
-| `scanner/cli/cmd_version.py` | `litellm` | `bawbel version`, an import only |
 
 The sandbox stage and Semgrep reach the network through other programs (`docker`, `semgrep`), which the test cannot list.
 
