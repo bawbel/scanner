@@ -152,6 +152,7 @@ The engines run across the pipeline. Results merge before toxic flow analysis:
   Stage 2    LLM engine
              semantic analysis, catches synonym attacks
              pip install "bawbel-scanner[llm]" + API key
+             BAWBEL_LLM_ENABLED=false: no LLM call; litellm keeps its price list local unless you set LITELLM_LOCAL_MODEL_COST_MAP
 
   Stage 3    Sandbox engine
              dynamic behavioral analysis in Docker

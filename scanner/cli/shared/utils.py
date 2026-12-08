@@ -25,6 +25,14 @@ def collect_files(path_obj: Path, recursive: bool) -> list[Path]:
     return [path_obj]
 
 
+def collection_root(path_obj: Path) -> Path:
+    """The directory a scan started from: the directory given, or the directory of the file given.
+
+    The meta-analyzer's prompt carries a path relative to it, never an absolute path.
+    """
+    return path_obj if path_obj.is_dir() else path_obj.parent
+
+
 def parse_required_engines(value: str) -> list[str]:
     """Parse a comma-separated engine list. Raises ValueError naming any unknown engine."""
     from scanner.models import ENGINES

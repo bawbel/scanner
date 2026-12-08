@@ -6,6 +6,17 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- `BAWBEL_LLM_ENABLED=false` now stops the meta-analyzer (FP-4) as well as Stage 2: with the flag
+  off, `litellm` is not imported and no LLM call is made. The meta-analyzer's prompt carries the
+  file's directory relative to the scan root (`scan()` takes an optional `scan_root`, and the
+  commands that scan a directory pass it), never an absolute path, which held the user name. Every
+  import of `litellm` sets `LITELLM_LOCAL_MODEL_COST_MAP=True` first, in-process, when the variable
+  is unset, so importing it no longer fetches its price list from the network. A value you set is
+  kept: with `LITELLM_LOCAL_MODEL_COST_MAP=False`, `litellm` fetches the list as it does without the
+  scanner. Found in #195; follows the maintainer's decision of 2026-12-02 (#231).
+
 ### Added
 
 - `scripts/coverage_matrix.py`, `scripts/coverage_examples.py` and `scripts/coverage_render.py`, and
