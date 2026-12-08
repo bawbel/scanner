@@ -4,6 +4,8 @@ Bawbel Scanner - `bawbel version` command.
 Prints the scanner version and detection engine status.
 """
 
+import os
+
 import click
 
 from scanner.cli.shared import console, print_banner
@@ -43,11 +45,15 @@ def version_cmd() -> None:
     try:
         import subprocess  # nosec B404  # noqa: S404
 
+        # Started as it is, Semgrep looks up semgrep.dev for a version check, even for --version.
+        # The environment setting is used and not an option, so a Semgrep that does not know it
+        # ignores it instead of refusing the call.
         r = subprocess.run(  # nosec B603 B607  # noqa: S603 S607
             ["semgrep", "--version"],
             capture_output=True,
             text=True,
             timeout=5,
+            env={**os.environ, "SEMGREP_ENABLE_VERSION_CHECK": "0"},
         )
         if r.returncode == 0:
             ver = r.stdout.strip().split()[-1]
@@ -66,7 +72,9 @@ def version_cmd() -> None:
         _litellm_log = _logging.getLogger("LiteLLM")
         _prior_level = _litellm_log.level
         _litellm_log.setLevel(_logging.ERROR)
-        import litellm  # noqa: F401
+        from scanner.utils import import_litellm
+
+        import_litellm()
 
         _litellm_log.setLevel(_prior_level)
 

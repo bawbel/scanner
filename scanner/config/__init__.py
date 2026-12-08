@@ -20,9 +20,19 @@ from scanner.config.default import (
     MAX_SCAN_TIMEOUT_SEC,
     # Component detection
     COMPONENT_EXTENSIONS,
+    SCANNED_EXTENSIONS,
     # Suppression comments
     SUPPRESSION_COMMENT_MAX_CHARS,
     SCANNER_CONFIG_FILES,
+    # Coverage and precompiled bytecode (issue 182)
+    EXECUTABLE_EXTENSIONS,
+    COVERAGE_EXCLUDED_DIRS,
+    VENV_MARKER_FILE,
+    COVERAGE_MAX_NAMED_FILES,
+    COVERAGE_MAX_EXTENSION_KEYS,
+    PYC_EXTENSION,
+    PYC_HEADER_BYTES,
+    PYC_PEP552_MIN_MAGIC,
     # Logging
     LOG_LEVEL,
     # External endpoints
@@ -39,6 +49,7 @@ from scanner.config.default import (
     LLM_MODEL,
     LLM_MAX_TOKENS,
     LLM_TIMEOUT,
+    LITELLM_LOCAL_COST_MAP_ENV,
     # Stage 3 Sandbox
     SANDBOX_ENABLED,
     SANDBOX_TIMEOUT,
@@ -58,8 +69,17 @@ __all__ = [
     "MAX_MATCH_LENGTH",
     "MAX_SCAN_TIMEOUT_SEC",
     "COMPONENT_EXTENSIONS",
+    "SCANNED_EXTENSIONS",
     "SUPPRESSION_COMMENT_MAX_CHARS",
     "SCANNER_CONFIG_FILES",
+    "EXECUTABLE_EXTENSIONS",
+    "COVERAGE_EXCLUDED_DIRS",
+    "VENV_MARKER_FILE",
+    "COVERAGE_MAX_NAMED_FILES",
+    "COVERAGE_MAX_EXTENSION_KEYS",
+    "PYC_EXTENSION",
+    "PYC_HEADER_BYTES",
+    "PYC_PEP552_MIN_MAGIC",
     "LOG_LEVEL",
     "AVE_API_URL",
     "AVE_PROJECT_URL",
@@ -73,6 +93,7 @@ __all__ = [
     "LLM_MODEL",
     "LLM_MAX_TOKENS",
     "LLM_TIMEOUT",
+    "LITELLM_LOCAL_COST_MAP_ENV",
     "SANDBOX_ENABLED",
     "SANDBOX_TIMEOUT",
     "EXIT_CODE_FINDINGS",
