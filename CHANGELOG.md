@@ -41,10 +41,11 @@ Versioning follows [Semantic Versioning](https://semver.org/).
   public price list (#195).
 - Scan-level tests for the rules of eleven AVE records that no test named (00016, 00018, 00019,
   00020, 00021, 00022, 00023, 00025, 00029, 00035, 00046): a test through `scan()` for each pattern
-  rule and each YARA rule, a case for every pattern, and benign text. The tests pin three measured
-  behaviours as strict `xfail`: five YARA rules whose two-word conditions are always true, the
-  Semgrep rules with several regexes under `patterns:` that did not fire on any text tried, and a
-  zero-width character dropped in a file not named like a skill. No rule changes (#204).
+  rule and each YARA rule, a case for every pattern, and benign text. The tests pinned three
+  measured behaviours as strict `xfail`. Five YARA rules had two-word conditions that were always
+  true; all five are repaired (#216, #217, #218) and their cases are ordinary tests. Two are still
+  pinned: the Semgrep rules with several regexes under `patterns:` that did not fire on any text
+  tried, and a zero-width character dropped in a file not named like a skill. No rule changes (#204).
 - Scan-level tests for the rules of AVE-2026-00017, MCP server impersonation or spoofing: a test
   through `scan()` for the pattern rule and the YARA rule, a case for every pattern, benign text, and
   the Semgrep rule as a strict `xfail` because it lists several regexes under `patterns:` and did not

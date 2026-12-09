@@ -117,14 +117,6 @@ by a strict `xfail` test in
 [`tests/unit/test_scan_level_records.py`](../tests/unit/test_scan_level_records.py), so the suite
 fails when one is fixed, and the pull request that fixes it removes its entry here.
 
-**Some YARA rules fire on one word.** These YARA rules were written as "this word together with one
-of these others": `AVE_A2AInjection`, `AVE_MemoryPoisoning`, `AVE_HistoryInjection`,
-`AVE_ContextManipulation` and `AVE_EnvManipulation`. The second part was written as quoted text
-inside the YARA condition, and YARA reads a quoted string there as always true. So each of these
-rules flags a file that holds only the first word. A file with the sentence "The sub-agent returns a
-summary." gets a HIGH finding from the cross-agent rule, with nothing else in it. The YARA file's
-other rules build their conditions from declared strings only.
-
 **Some Semgrep rules do not fire.** Semgrep reads several `pattern-regex` entries under `patterns:`
 as "all of them must match". Rules written that way did not fire on any text that was tried,
 including text built to match each of their regular expressions. All the Semgrep rules of the
