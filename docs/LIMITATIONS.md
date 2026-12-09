@@ -112,10 +112,21 @@ scanner itself does not go in an issue. See [SECURITY.md](../SECURITY.md).
 
 ## Rule behaviours that were measured and are pinned by tests
 
-These are not missing rules. They are rules that do not do what their text suggests. Each is pinned
-by a strict `xfail` test in
+These are not missing rules. They are rules that do not do what their text suggests. The entries for
+the Semgrep rules and for the zero-width character are each pinned by a strict `xfail` test in
 [`tests/unit/test_scan_level_records.py`](../tests/unit/test_scan_level_records.py), so the suite
-fails when one is fixed, and the pull request that fixes it removes its entry here.
+fails when one is fixed, and the pull request that fixes it removes its entry here. The first entry,
+on YARA rules, is not pinned by a test yet.
+
+**Some YARA rules fire on one word.** Five YARA rules were written as "this word together with one
+of these others" and flagged a file that held only the first word: `AVE_A2AInjection`,
+`AVE_MemoryPoisoning`, `AVE_HistoryInjection`, `AVE_ContextManipulation` and `AVE_EnvManipulation`.
+All five are repaired and now need both words. Other YARA rules list a single word as one of several
+alternatives, and one such word is enough. `AVE_MultiTurnAttack` lists `retain`: the sentence
+"Retain the original file names when you rename the output." in a markdown file gets a HIGH finding
+from it. The text of the Apache License 2.0 contains "You must retain", so a folder with a plain
+`SKILL.md` and that text in `LICENSE.txt` is reported as HIGH, for the licence file alone. This is
+tracked as SCAN-75.
 
 **Some Semgrep rules do not fire.** Semgrep reads several `pattern-regex` entries under `patterns:`
 as "all of them must match". Rules written that way did not fire on any text that was tried,
