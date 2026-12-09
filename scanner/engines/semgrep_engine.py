@@ -130,6 +130,10 @@ def run_semgrep_scan(file_path: str, stripped_content: Optional[str] = None) -> 
                 str(SEMGREP_RULES_PATH),
                 "--json",
                 "--quiet",
+                # Started with neither option, Semgrep looks up semgrep.dev for a version check, and,
+                # for a caller who is logged in or has SEMGREP_SEND_METRICS=on, sends metrics too.
+                "--metrics=off",
+                "--disable-version-check",
                 scan_target,
             ],
             timeout=MAX_SCAN_TIMEOUT_SEC,
