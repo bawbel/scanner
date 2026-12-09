@@ -336,6 +336,8 @@ docker build --build-arg WITH_ALL=true -t bawbel/scanner:custom .
 
 Available build args: `WITH_YARA=true`, `WITH_SEMGREP=true`, `WITH_LLM=true`, `WITH_SANDBOX=true`, `WITH_ALL=true`
 
+**Restricted networks.** The core scan, YARA and Magika open no network connection. Semgrep and the LLM stage can. If a scan with Semgrep installed is slow behind a firewall or with no network, set `SEMGREP_ENABLE_VERSION_CHECK=0` and `SEMGREP_SEND_METRICS=off`, and set `BAWBEL_LLM_ENABLED=false` to turn the LLM stage off. [What each part contacts](docs/DATA-EGRESS.md) says how this was checked.
+
 ---
 
 ## Quick start

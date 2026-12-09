@@ -19,6 +19,12 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- The README says what to do on a restricted network: the core scan, YARA and Magika open no network
+  connection, Semgrep and the LLM stage can, and `SEMGREP_ENABLE_VERSION_CHECK=0`,
+  `SEMGREP_SEND_METRICS=off` and `BAWBEL_LLM_ENABLED=false` stop them. Measured with the real Semgrep
+  1.186.0 and no network, one scan took 97.8 s with default settings and 2.2 s with the two settings
+  (#253).
+
 - `scripts/coverage_matrix.py`, `scripts/coverage_examples.py` and `scripts/coverage_render.py`, and
   the matrix they generate at `docs/reports/COVERAGE-MATRIX.md`: one row per active record of the
   pinned AVE corpus, with its layer, whether a file scanner can see its evidence, the rules that
