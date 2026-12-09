@@ -572,6 +572,8 @@ not change, and `scan()` itself does not compute coverage.
 | Magika | ML-based content type verification | `[all]` |
 | Sandbox | Dynamic behavioral analysis in Docker | See below |
 
+With the `[semgrep]` extra, on a network that drops packets, `bawbel scan` runs Semgrep without waiting for `semgrep.dev`, because the scanner starts it with `--metrics=off --disable-version-check` ([docs/DATA-EGRESS.md](docs/DATA-EGRESS.md)).
+
 ---
 
 ## Stage 3: Behavioral sandbox
