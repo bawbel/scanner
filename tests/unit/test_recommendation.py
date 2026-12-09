@@ -16,6 +16,7 @@ Run: pytest tests/unit/test_recommendation.py -q
 
 import json
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -25,6 +26,7 @@ import pytest
 from scanner.core.recommendation import (
     ALLOW,
     BLOCK,
+    FAILED_REASONS,
     RECOMMENDATIONS,
     REVIEW,
     recommend,
@@ -143,12 +145,71 @@ def test_the_reason_list_is_not_empty():
     assert len(DEGRADED_REASONS) == len(set(DEGRADED_REASONS)) >= 9
 
 
-@pytest.mark.parametrize("reason", DEGRADED_REASONS)
-def test_an_engine_that_did_not_run_turns_allow_into_review(reason):
-    """Nothing found is ALLOW only if every engine ran. The reason for not running is not read."""
+# The rule (decided 2026-12-03, option 3): an engine that FAILED turns ALLOW into REVIEW, and so does
+# an engine named in --require-engines that did not run. An engine that is not installed, has no
+# API key or is off by default does not, by itself.
+FAILED = ["timeout", "api_error", "docker_unavailable", "rules_missing", "engine_error"]
+NOT_FAILED = ["not_installed", "no_api_key", "disabled_by_config", "skipped_content_type"]
+
+
+def test_every_reason_is_either_a_failure_or_not():
+    """A new DegradedReason must be put in one list on purpose, or this fails."""
+    assert sorted(FAILED + NOT_FAILED) == sorted(DEGRADED_REASONS)
+    assert sorted(FAILED_REASONS) == sorted(FAILED)
+
+
+@pytest.mark.parametrize("reason", FAILED)
+def test_an_engine_that_failed_turns_allow_into_review(reason):
     r = result(degraded=[("semgrep", reason)])
     assert recommend(r, None) == REVIEW
     assert recommend(r, "high") == REVIEW
+
+
+@pytest.mark.parametrize("reason", NOT_FAILED)
+def test_an_engine_that_did_not_run_for_another_reason_leaves_allow(reason):
+    r = result(degraded=[("semgrep", reason)])
+    assert recommend(r, None) == ALLOW
+    assert recommend(r, "high") == ALLOW
+
+
+def test_the_default_install_is_allow_when_nothing_is_found():
+    """What a default install reports: optional engines not installed, LLM without a key, sandbox off."""
+    r = result(
+        degraded=[
+            ("yara", DegradedReason.NOT_INSTALLED),
+            ("semgrep", DegradedReason.NOT_INSTALLED),
+            ("llm", DegradedReason.NO_API_KEY),
+            ("magika", DegradedReason.NOT_INSTALLED),
+            ("sandbox", DegradedReason.DISABLED_BY_CONFIG),
+        ]
+    )
+    assert recommend(r, None) == ALLOW
+
+
+@pytest.mark.parametrize("reason", NOT_FAILED)
+def test_a_required_engine_that_did_not_run_turns_allow_into_review(reason):
+    r = result(degraded=[("semgrep", reason)])
+    assert recommend(r, None, required_engines=["semgrep"]) == REVIEW
+    assert recommend(r, "high", required_engines=("semgrep",)) == REVIEW
+
+
+def test_an_engine_that_is_not_required_is_not_read_as_required():
+    r = result(degraded=[("semgrep", DegradedReason.NOT_INSTALLED)])
+    assert recommend(r, None, required_engines=["yara"]) == ALLOW
+    assert recommend(r, None, required_engines=[]) == ALLOW
+
+
+def test_a_required_engine_that_ran_leaves_allow():
+    r = result(degraded=[("llm", DegradedReason.NO_API_KEY)])
+    assert recommend(r, None, required_engines=["yara"]) == ALLOW
+
+
+@pytest.mark.parametrize("reason", FAILED + NOT_FAILED)
+def test_block_is_never_lowered_by_a_failed_or_missing_engine(reason):
+    r = result([finding(Severity.HIGH)], degraded=[("semgrep", reason)])
+    assert recommend(r, "high", required_engines=["semgrep"]) == BLOCK
+    crit = result(flows=[flow("CRITICAL")], degraded=[("semgrep", reason)])
+    assert recommend(crit, None, required_engines=["semgrep"]) == BLOCK
 
 
 @pytest.mark.parametrize(
@@ -266,15 +327,29 @@ def json_results(proc):
     return {Path(r["file_path"]).name: r for r in data}
 
 
+def skip_if_an_engine_failed(results):
+    """An engine that failed here (a timeout, a crash) makes REVIEW the right answer: not testable."""
+    failed = [
+        (name, d["engine"], d["reason"])
+        for name, r in results.items()
+        for d in r["engines_degraded"]
+        if d["reason"] in FAILED_REASONS
+    ]
+    if failed:
+        pytest.skip(f"unverified here: an engine failed in this environment: {failed}")
+
+
 def test_json_carries_the_recommendation(files):
-    """The sandbox is off in these runs, so an engine did not run: a clean file is REVIEW."""
+    """Nothing found, and the engines that did not run are off or not installed: ALLOW."""
     proc = bawbel(files, "scan", ".", "--format", "json")
     results = json_results(proc)
+    skip_if_an_engine_failed(results)
     got = {name: r["recommendation"] for name, r in results.items()}
-    assert got == {"ok.md": REVIEW, "bad.md": REVIEW}
+    assert got == {"ok.md": ALLOW, "bad.md": REVIEW}
     clean = results["ok.md"]
     assert clean["max_severity"] is None  # nothing was found
-    assert "sandbox" in [d["engine"] for d in clean["engines_degraded"]]
+    assert "sandbox" in [d["engine"] for d in clean["engines_degraded"]]  # and one did not run
+    assert "pattern" in clean["engines_run"]
 
 
 def test_json_with_a_threshold(files):
@@ -306,12 +381,126 @@ def test_sarif_is_null_when_a_file_failed(files):
 
 def test_text_summary_has_a_line_for_each_value(files):
     ok = bawbel(files, "scan", "ok.md")
-    assert "Recommendation: REVIEW" in ok.stdout  # nothing found, but the sandbox did not run
-    assert "an engine did not run" in ok.stdout
+    skip_if_an_engine_failed({"ok.md": json_results(bawbel(files, "scan", "ok.md", "--format", "json"))["ok.md"]})
+    assert "Recommendation: ALLOW" in ok.stdout
     review = bawbel(files, "scan", "bad.md")
     assert "Recommendation: REVIEW" in review.stdout
     block = bawbel(files, "scan", "bad.md", "--fail-on-severity", "high")
     assert "Recommendation: BLOCK" in block.stdout
+
+
+# ── What ALLOW says, and what the output lists ────────────────────────────────
+
+# #118 and CLAUDE.md: no word that reads as a verdict on a component.
+BANNED = re.compile(r"\b(safe|secure|cleared|certified|audited|clean|passed all checks)\b", re.I)
+
+
+def test_the_allow_text_says_what_it_means_and_uses_no_banned_word(files):
+    ok = bawbel(files, "scan", "ok.md")
+    skip_if_an_engine_failed({"ok.md": json_results(bawbel(files, "scan", "ok.md", "--format", "json"))["ok.md"]})
+    assert "Recommendation: ALLOW" in ok.stdout
+    assert "no findings from the engines that ran" in " ".join(ok.stdout.split())
+    assert BANNED.findall(ok.stdout.replace(str(files), "")) == []
+
+
+def test_the_allow_gloss_in_messages_uses_no_banned_word():
+    from scanner.messages import Info
+
+    for name in ("RECOMMENDATION_ALLOW", "RECOMMENDATION_REVIEW", "RECOMMENDATION_BLOCK"):
+        assert BANNED.findall(getattr(Info, name)) == [], name
+    assert "the engines that ran" in Info.RECOMMENDATION_ALLOW
+
+
+def test_the_text_output_always_lists_the_engines_that_ran_and_the_ones_that_did_not(files):
+    """For ALLOW and for REVIEW alike, with the reason for each engine that did not run."""
+    results = json_results(bawbel(files, "scan", ".", "--format", "json"))
+    for name in ("ok.md", "bad.md"):
+        degraded = results[name]["engines_degraded"]
+        assert degraded, "the sandbox is off in these runs"
+        text = " ".join(bawbel(files, "scan", name).stdout.split())
+        assert "Engines:" in text
+        assert f"{len(results[name]['engines_run'])} of 6 ran" in text
+        for d in degraded:
+            assert f"{d['engine']} ({d['reason']})" in text
+
+
+def test_a_required_engine_that_did_not_run_gives_review_and_exit_3(files):
+    """The sandbox is off here, so it did not run. Nothing is found, and it is REVIEW, not ALLOW."""
+    proc = bawbel(files, "scan", "ok.md", "--format", "json", "--require-engines", "sandbox")
+    assert proc.returncode == 3
+    assert json_results(proc)["ok.md"]["recommendation"] == REVIEW
+
+
+def test_a_required_engine_does_not_lower_block(files):
+    proc = bawbel(
+        files,
+        "scan",
+        "bad.md",
+        "--format",
+        "json",
+        "--require-engines",
+        "sandbox",
+        "--fail-on-severity",
+        "high",
+    )
+    assert proc.returncode == 3
+    assert json_results(proc)["bad.md"]["recommendation"] == BLOCK
+
+
+def test_the_command_gives_review_for_an_engine_that_failed(files, monkeypatch):
+    """In process, with an engine reported as timed out: nothing found is REVIEW, not ALLOW."""
+    from click.testing import CliRunner
+
+    import scanner.cli.cmd_scan as cmd_scan
+    from scanner.cli import cli
+
+    def fake_scan(path, **kwargs):
+        return ScanResult(
+            file_path=str(path),
+            component_type="skill",
+            engines_run=["pattern"],
+            engines_degraded=[EngineDegradation("semgrep", DegradedReason.TIMEOUT, "E013")],
+        )
+
+    monkeypatch.setattr(cmd_scan, "scan", fake_scan)
+    out = CliRunner().invoke(cli, ["scan", str(files / "ok.md"), "--format", "json"])
+    assert out.exit_code == 0
+    assert json.loads(out.stdout)[0]["recommendation"] == REVIEW
+
+
+def test_the_command_gives_allow_for_an_optional_engine_that_is_not_installed(files, monkeypatch):
+    from click.testing import CliRunner
+
+    import scanner.cli.cmd_scan as cmd_scan
+    from scanner.cli import cli
+
+    def fake_scan(path, **kwargs):
+        return ScanResult(
+            file_path=str(path),
+            component_type="skill",
+            engines_run=["pattern"],
+            engines_degraded=[EngineDegradation("semgrep", DegradedReason.NOT_INSTALLED)],
+        )
+
+    monkeypatch.setattr(cmd_scan, "scan", fake_scan)
+    out = CliRunner().invoke(cli, ["scan", str(files / "ok.md"), "--format", "json"])
+    assert json.loads(out.stdout)[0]["recommendation"] == ALLOW
+    required = CliRunner().invoke(
+        cli, ["scan", str(files / "ok.md"), "--format", "json", "--require-engines", "semgrep"]
+    )
+    assert required.exit_code == 3
+    assert json.loads(required.stdout)[0]["recommendation"] == REVIEW
+
+
+@pytest.mark.parametrize("command", ["creds", "chain", "report", "ssc", "scan-server-card"])
+def test_a_command_that_does_not_compute_it_says_so_in_its_help(files, command):
+    proc = bawbel(files, command, "--help")
+    assert proc.returncode == 0
+    assert "does not compute a recommendation" in " ".join(proc.stdout.split())
+
+
+def test_the_help_of_scan_says_it_computes_one(files):
+    assert "recommendation" in bawbel(files, "scan", "--help").stdout
 
 
 def test_a_command_that_does_not_compute_it_leaves_it_null(files):
@@ -391,3 +580,24 @@ def test_readme_documents_every_exit_code_and_the_recommendation():
     for value in RECOMMENDATIONS:
         assert f"`{value}`" in section
     assert "`recommendation`" in section
+
+
+def test_the_readme_paragraph_on_a_default_install_matches_the_rule():
+    text = README.read_text(encoding="utf-8")
+    section = text.split("## Exit codes and the recommendation", 1)[1].split("\n## ", 1)[0]
+    assert "**A default install.**" in section
+    para = " ".join(section.split("**A default install.**", 1)[1].split("\n\n", 1)[0].split())
+    assert "no findings from the engines that ran" in para
+    assert "`--require-engines`" in para
+    assert "`ALLOW`" in para and "`REVIEW`" in para
+    assert BANNED.findall(para) == []
+    # the old rule: any engine that did not run, for any reason, gave REVIEW
+    assert "The reason does not matter" not in section
+    assert "every engine ran" not in section
+
+
+def test_the_readme_names_the_commands_that_compute_no_recommendation():
+    text = README.read_text(encoding="utf-8")
+    section = text.split("## Exit codes and the recommendation", 1)[1].split("\n## ", 1)[0]
+    for command in ("bawbel creds", "bawbel chain", "bawbel report", "bawbel ssc"):
+        assert command in section
