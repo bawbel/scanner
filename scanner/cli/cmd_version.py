@@ -72,7 +72,9 @@ def version_cmd() -> None:
         _litellm_log = _logging.getLogger("LiteLLM")
         _prior_level = _litellm_log.level
         _litellm_log.setLevel(_logging.ERROR)
-        import litellm  # noqa: F401
+        from scanner.utils import import_litellm
+
+        import_litellm()
 
         _litellm_log.setLevel(_prior_level)
 

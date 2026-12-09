@@ -192,6 +192,10 @@ LLM_MODEL = os.environ.get("BAWBEL_LLM_MODEL", "claude-sonnet-4-20250514")
 LLM_MAX_TOKENS = int(os.environ.get("BAWBEL_LLM_MAX_TOKENS", "1000"))
 LLM_TIMEOUT = int(os.environ.get("BAWBEL_LLM_TIMEOUT_SEC", "60"))
 
+# litellm fetches its model price list over the network when it is imported, unless this
+# variable is "True". The scanner sets it before every import of litellm (utils.import_litellm).
+LITELLM_LOCAL_COST_MAP_ENV = "LITELLM_LOCAL_MODEL_COST_MAP"
+
 
 # ── Stage 3: Behavioral sandbox (future) ──────────────────────────────────────
 

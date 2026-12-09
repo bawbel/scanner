@@ -233,11 +233,10 @@ def test_the_llm_stage_sends_nothing_when_it_is_switched_off(monkeypatch, fake_l
     assert fake_llm.calls == []
 
 
-def test_the_meta_analyzer_sends_the_directory_path_and_the_findings(
-    monkeypatch, fake_llm, tmp_path
-):
-    """BAWBEL_LLM_ENABLED=false does not stop it. Only its own switch does."""
-    monkeypatch.setattr(llm_engine, "LLM_ENABLED", False)
+def test_the_meta_analyzer_sends_a_relative_path_and_the_findings(monkeypatch, fake_llm, tmp_path):
+    """A path relative to the scan root, never an absolute one (SCAN-66). With no scan root the root
+    is the file's own directory, so the path is "."."""
+    monkeypatch.setattr(llm_engine, "LLM_ENABLED", True)
     monkeypatch.setattr(meta_analyzer, "META_ANALYZER_ENABLED", True)
     monkeypatch.setenv("ANTHROPIC_API_KEY", "a-value-that-is-not-a-key")
     content = "line one\nthe matched text\nline three\n"
@@ -246,8 +245,9 @@ def test_the_meta_analyzer_sends_the_directory_path_and_the_findings(
     (call,) = fake_llm.calls
     body = json.loads(call["messages"][1]["content"])
     assert sorted(body) == ["file", "file_type", "findings", "path_context", "total_lines"]
-    assert body["file"] == "SKILL.md" and body["path_context"] == str(tmp_path)
-    assert os.path.isabs(body["path_context"])
+    assert body["file"] == "SKILL.md" and body["path_context"] == "."
+    assert not os.path.isabs(body["path_context"])
+    assert str(tmp_path) not in call["messages"][1]["content"]
     (sent,) = body["findings"]
     assert sorted(sent) == [
         "aivss_score",
@@ -262,6 +262,17 @@ def test_the_meta_analyzer_sends_the_directory_path_and_the_findings(
         "title",
     ]
     assert sent["match"] == "the matched text" and len(sent["context_lines"]) <= 5
+
+
+def test_the_meta_analyzer_sends_nothing_when_the_llm_is_switched_off(
+    monkeypatch, fake_llm, tmp_path
+):
+    """BAWBEL_LLM_ENABLED=false means no LLM call at all, this one included (SCAN-66)."""
+    monkeypatch.setattr(llm_engine, "LLM_ENABLED", False)
+    monkeypatch.setattr(meta_analyzer, "META_ANALYZER_ENABLED", True)
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "a-value-that-is-not-a-key")
+    meta_analyzer.run_meta_analysis([a_finding(0.7)], "x\ny\n", str(tmp_path / "a.md"), "markdown")
+    assert fake_llm.calls == []
 
 
 def test_the_meta_analyzer_has_its_own_switch(monkeypatch, fake_llm, tmp_path):
@@ -326,11 +337,17 @@ def test_the_false_positive_signal_sends_nothing_unless_a_url_is_set(monkeypatch
 # document is updated and the entry is added here.
 EGRESS_MODULES = {
     "scanner/cli/cmd_conform.py": {"urllib.request"},
-    "scanner/cli/cmd_version.py": {"litellm"},
-    "scanner/engines/llm_engine.py": {"litellm"},
-    "scanner/engines/meta_analyzer.py": {"litellm"},
     "scanner/fetcher.py": {"urllib.request"},
     "scanner/suppression/justified.py": {"urllib.request"},
+    # The one import of litellm: it sets LITELLM_LOCAL_MODEL_COST_MAP first (SCAN-66).
+    "scanner/utils.py": {"litellm"},
+}
+# The modules that call that import, which is where litellm is used. A new caller fails the test
+# until the document is updated and the entry is added here.
+LITELLM_CALLERS = {
+    "scanner/cli/cmd_version.py",
+    "scanner/engines/llm_engine.py",
+    "scanner/engines/meta_analyzer.py",
 }
 NETWORK_IMPORT = re.compile(
     r"^\s*(?:import|from)\s+(urllib\.request|http\.client|http\.server|requests|httpx|aiohttp"
@@ -348,6 +365,14 @@ def test_the_modules_that_can_reach_the_network_are_the_documented_ones():
     assert found == EGRESS_MODULES
 
 
+def test_litellm_is_imported_only_through_the_helper_by_the_documented_modules():
+    callers = set()
+    for path in sorted((ROOT / "scanner").rglob("*.py")):
+        if path.name != "utils.py" and "import_litellm(" in path.read_text(encoding="utf-8"):
+            callers.add(path.relative_to(ROOT).as_posix())
+    assert callers == LITELLM_CALLERS
+
+
 def test_the_signal_function_is_called_only_by_the_accept_command():
     callers = set()
     for path in sorted((ROOT / "scanner").rglob("*.py")):
@@ -358,7 +383,7 @@ def test_the_signal_function_is_called_only_by_the_accept_command():
 
 def test_the_document_exists_and_names_each_documented_module():
     text = (ROOT / "docs" / "DATA-EGRESS.md").read_text(encoding="utf-8")
-    for module in EGRESS_MODULES:
+    for module in sorted(set(EGRESS_MODULES) | LITELLM_CALLERS):
         assert module in text, module
 
 
