@@ -698,19 +698,21 @@ Each result in the JSON output carries a `recommendation`. SARIF carries one for
 
 | `recommendation` | Meaning |
 |---|---|
-| `ALLOW` | No findings, no toxic flows, and no engine in `engines_degraded`: every engine ran |
-| `REVIEW` | Findings or toxic flows are present, and none is blocking. Also a result with no findings where an engine did not run |
+| `ALLOW` | No findings and no toxic flows from the engines that ran, and no engine failed, and no engine named in `--require-engines` was left out |
+| `REVIEW` | Findings or toxic flows are present, and none is blocking. Also a result with no findings where an engine failed, or an engine named in `--require-engines` did not run |
 | `BLOCK` | A finding at or above the `--fail-on-severity` threshold (the test that gives exit `2`), or any CRITICAL toxic flow |
-| `null` | The scan of that file failed, or the command does not compute one (`bawbel creds`, `bawbel chain`). In SARIF, `null` if any file has none |
+| `null` | The scan of that file failed, or the command does not compute one (`bawbel creds`, `bawbel chain`, `bawbel report`, `bawbel ssc`: only `bawbel scan` does). In SARIF, `null` if any file has none |
 
 How to read it:
 
 - **The exit code collapses `ALLOW` and `REVIEW` into `0`.** A caller that needs to tell them apart reads `recommendation` from the JSON.
 - **With no `--fail-on-severity`, no finding is blocking.** The result is then `ALLOW`, `REVIEW`, or `BLOCK` from a CRITICAL toxic flow alone.
 - **A CRITICAL toxic flow gives `BLOCK` and does not change the exit code.** The exit code only tests findings against the threshold. A gate that must stop on a toxic flow reads `recommendation`.
-- **An engine that did not run turns `ALLOW` into `REVIEW`.** The reason does not matter: not installed, no API key, disabled by configuration, a timeout. `BLOCK` is never lowered by it. `engines_run` and `engines_degraded` in the same result say which engines did not run. A default install does not run every engine (the sandbox is off and the LLM engine has no key), so on a default install a result with no findings is `REVIEW`, not `ALLOW`.
+- **An engine that failed, or a required engine that did not run, turns `ALLOW` into `REVIEW`.** An engine failed when its reason in `engines_degraded` is `timeout`, `api_error`, `docker_unavailable`, `rules_missing` or `engine_error`. A required engine is one named in `--require-engines`, which also exits `3`. `BLOCK` is never lowered by either. `engines_run` and `engines_degraded` in the same result, and the `Engines:` line of the text output, say which engines ran and which did not, with the reason for each.
 - **`ALLOW` still says nothing about what no engine looked at**, such as a file type a directory scan does not list.
 - Suppressed and accepted findings are not counted, as they are not for the exit code.
+
+**A default install.** An engine that is not installed, has no API key (`llm`), or is off by default (`sandbox`) does not, by itself, turn `ALLOW` into `REVIEW`, because a default install does not run every engine. So on a default install a file with no findings is `ALLOW`, and the text output prints what that covers: "no findings from the engines that ran", followed by the `Engines:` line that lists the ones that did not run and why. `ALLOW` does not say that the engines that did not run would find nothing. A caller that needs an engine to have run names it in `--require-engines`: if it did not run, the exit code is `3` and the recommendation is `REVIEW`.
 
 ---
 

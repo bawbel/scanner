@@ -173,7 +173,12 @@ def scan_cmd(  # noqa: PLR0913
     no_ignore: bool,
     require_engines: list[str],
 ) -> None:
-    """Scan an agentic AI component for AVE vulnerabilities."""
+    """Scan an agentic AI component for AVE vulnerabilities.
+
+    Each result carries a recommendation (ALLOW, REVIEW or BLOCK) next to the exit code. Of the
+    commands that scan, only this one computes it. ALLOW means no findings from the engines that
+    ran: the output lists which engines ran and which did not.
+    """
     if watch:
         _run_watch(path, fmt, fail_on_severity, recursive)
         return
@@ -208,7 +213,7 @@ def scan_cmd(  # noqa: PLR0913
         result = scan(str(f), no_ignore=no_ignore, scan_root=str(collection_root(path_obj)))
         if f.suffix.lower() == ".pyc":  # named on the command line: add the header findings
             add_bytecode_findings(result, f, no_ignore=no_ignore)
-        result.recommendation = recommend(result, fail_on_severity)
+        result.recommendation = recommend(result, fail_on_severity, require_engines)
         results.append(result)
         if fmt == "text":
             print_scan_result(
@@ -218,7 +223,7 @@ def scan_cmd(  # noqa: PLR0913
             )
 
     for result in bytecode:
-        result.recommendation = recommend(result, fail_on_severity)
+        result.recommendation = recommend(result, fail_on_severity, require_engines)
         results.append(result)
         if fmt == "text":
             print_scan_result(result, show_report_hint=False, scan_root=scan_root)

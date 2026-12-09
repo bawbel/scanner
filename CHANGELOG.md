@@ -110,10 +110,15 @@ Versioning follows [Semantic Versioning](https://semver.org/).
   JSON output (each result), in SARIF (`runs[].invocations[].properties.recommendation`, the worst
   across files) and as a `Recommendation:` line in the text summary. `BLOCK` is a finding at or
   above the `--fail-on-severity` threshold, the same test as exit code 2, or any CRITICAL toxic
-  flow. A result with no findings is `REVIEW`, not `ALLOW`, when an engine did not run
-  (`engines_degraded` is not empty), whatever the reason. **No exit code changed.** The README now
-  documents all four exit codes and what `recommendation` does and does not say, and tests run
-  each exit code through the command (#179).
+  flow. A result with no findings is `REVIEW`, not `ALLOW`, when an engine failed (its reason in
+  `engines_degraded` is `timeout`, `api_error`, `docker_unavailable`, `rules_missing` or
+  `engine_error`) or when an engine named in `--require-engines` did not run. An engine that is not
+  installed, has no API key or is off by default does not, by itself, so a default install gives
+  `ALLOW` for a file with no findings, and the text output says "no findings from the engines that
+  ran" and lists the engines that did not run. Only `bawbel scan` computes it: the help of `creds`,
+  `chain`, `report` and `ssc` says they do not. **No exit code changed.** The README now documents
+  all four exit codes and what `recommendation` does and does not say, and tests run each exit code
+  through the command (#179).
 
 ### Changed
 

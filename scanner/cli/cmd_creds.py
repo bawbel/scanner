@@ -86,6 +86,8 @@ def creds_cmd(
     Filters to credential-related AVE rules only.
     For a full security scan use: bawbel scan
 
+    This command does not compute a recommendation. Only `bawbel scan` does.
+
     Examples:
 
         bawbel creds ./skills/

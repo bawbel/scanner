@@ -391,8 +391,18 @@ def test_text_summary_has_a_line_for_each_value(files):
 
 # ── What ALLOW says, and what the output lists ────────────────────────────────
 
-# #118 and CLAUDE.md: no word that reads as a verdict on a component.
-BANNED = re.compile(r"\b(safe|secure|cleared|certified|audited|clean|passed all checks)\b", re.I)
+# #118 and CLAUDE.md: no word that reads as a verdict on a component. "safe" is allowed only in the
+# two existing lines that deny it ("not proof ... safe", "not a safety verdict"; see
+# test_no_findings_wording.py), so it is checked line by line.
+BANNED = re.compile(r"\b(secure|cleared|certified|audited|clean|passed all checks)\b", re.I)
+
+
+def banned_in(text: str) -> list:
+    found = BANNED.findall(text)
+    for line in text.splitlines():
+        if re.search(r"\bsafe\b", line, re.I) and not ("not proof" in line or "not a safety verdict" in line):
+            found.append(line.strip())
+    return found
 
 
 def test_the_allow_text_says_what_it_means_and_uses_no_banned_word(files):
@@ -400,14 +410,14 @@ def test_the_allow_text_says_what_it_means_and_uses_no_banned_word(files):
     skip_if_an_engine_failed({"ok.md": json_results(bawbel(files, "scan", "ok.md", "--format", "json"))["ok.md"]})
     assert "Recommendation: ALLOW" in ok.stdout
     assert "no findings from the engines that ran" in " ".join(ok.stdout.split())
-    assert BANNED.findall(ok.stdout.replace(str(files), "")) == []
+    assert banned_in(ok.stdout.replace(str(files), "")) == []
 
 
 def test_the_allow_gloss_in_messages_uses_no_banned_word():
     from scanner.messages import Info
 
     for name in ("RECOMMENDATION_ALLOW", "RECOMMENDATION_REVIEW", "RECOMMENDATION_BLOCK"):
-        assert BANNED.findall(getattr(Info, name)) == [], name
+        assert banned_in(getattr(Info, name)) == [], name
     assert "the engines that ran" in Info.RECOMMENDATION_ALLOW
 
 
@@ -503,9 +513,12 @@ def test_the_help_of_scan_says_it_computes_one(files):
     assert "recommendation" in bawbel(files, "scan", "--help").stdout
 
 
-def test_a_command_that_does_not_compute_it_leaves_it_null(files):
-    proc = bawbel(files, "creds", "bad.md", "--format", "json")
-    for r in json.loads(proc.stdout):
+@pytest.mark.parametrize("command", ["creds", "chain", "report"])
+def test_a_command_that_does_not_compute_it_leaves_it_null(files, command):
+    proc = bawbel(files, command, "bad.md", "--format", "json")
+    data = json.loads(proc.stdout)
+    assert data, f"{command} printed no result"
+    for r in data:
         assert r["recommendation"] is None
 
 
@@ -590,7 +603,7 @@ def test_the_readme_paragraph_on_a_default_install_matches_the_rule():
     assert "no findings from the engines that ran" in para
     assert "`--require-engines`" in para
     assert "`ALLOW`" in para and "`REVIEW`" in para
-    assert BANNED.findall(para) == []
+    assert banned_in(para) == []
     # the old rule: any engine that did not run, for any reason, gave REVIEW
     assert "The reason does not matter" not in section
     assert "every engine ran" not in section
