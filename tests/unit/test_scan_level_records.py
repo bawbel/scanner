@@ -17,13 +17,13 @@ from the rule's own patterns. Such a test shows the rule is wired and reachable 
 does not show that the rule matches what the record describes. AVE-2026-00046 has five examples of
 its own and those are used, copied from the pinned corpus.
 
-Three behaviours were measured while writing these tests, and are pinned as strict xfail. Each fails
-the moment it is fixed, and then the marker and the pull request note must go:
+Three behaviours were measured while writing these tests. Two are still pinned as strict xfail. Each
+fails the moment it is fixed, and then the marker and the pull request note must go:
 
   - five YARA rules wrote a co-occurrence condition with quoted strings, `("inject" or "poison")`.
     A quoted string is always true in a YARA condition, so a rule written so fires on its first
-    keyword alone. Four were repaired by #220 and #221 and are ordinary tests now; only
-    AVE_A2AInjection is still pinned, until #219 (held) lands
+    keyword alone. All five are repaired (four by #220 and #221, AVE_A2AInjection by #219), so their
+    cases are ordinary tests now and nothing is pinned for this one
   - the Semgrep rules that list several `pattern-regex` entries under `patterns:` need all of them
     to match the same range: none of the eight Semgrep rules of these records fired on any text
   - a zero-width character is dropped by the false-positive pipeline in a file whose name is not one
@@ -583,28 +583,11 @@ def always_true_scan(tmp_path_factory):
     return scan(str(path))
 
 
-# The rules that are still written with a quoted string in their condition. #219 repairs
-# AVE_A2AInjection and is held, so its case stays a strict xfail. The other four were repaired by
-# #220 and #221, so their cases are ordinary tests: the repair is pinned by a check that passes.
-STILL_ALWAYS_TRUE = {"AVE_A2AInjection"}
-
-STILL_ALWAYS_TRUE_MARK = pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason="the YARA condition uses quoted strings, which are always true: the first keyword alone fires",
-)
-
-
+# All five rules were repaired (#220 and #221 for four, #219 for AVE_A2AInjection), so each case is
+# an ordinary test: the repair is pinned by a check that passes.
 @pytest.mark.parametrize(
     "ave_id,yara_rule,text",
-    [
-        pytest.param(
-            *case,
-            id=case[1],
-            marks=STILL_ALWAYS_TRUE_MARK if case[1] in STILL_ALWAYS_TRUE else (),
-        )
-        for case in YARA_ALWAYS_TRUE
-    ],
+    [pytest.param(*case, id=case[1]) for case in YARA_ALWAYS_TRUE],
 )
 def test_a_yara_rule_that_wants_two_words_does_not_fire_on_one(
     always_true_scan, ave_id, yara_rule, text
@@ -612,7 +595,7 @@ def test_a_yara_rule_that_wants_two_words_does_not_fire_on_one(
     """A benign sentence that holds only the first word of a rule's pair must not be flagged.
 
     A rule written `(keyword) and ("inject" or "poison" ...)` has a second half that YARA reads as
-    always true, so it flags the keyword alone. That is still the case for AVE_A2AInjection only.
+    always true, so it flags the keyword alone. None of the five rules is written so any more.
     """
     assert of_record(always_true_scan, ave_id) == []
 

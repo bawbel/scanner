@@ -41,10 +41,11 @@ Versioning follows [Semantic Versioning](https://semver.org/).
   public price list (#195).
 - Scan-level tests for the rules of eleven AVE records that no test named (00016, 00018, 00019,
   00020, 00021, 00022, 00023, 00025, 00029, 00035, 00046): a test through `scan()` for each pattern
-  rule and each YARA rule, a case for every pattern, and benign text. The tests pin three measured
-  behaviours as strict `xfail`: five YARA rules whose two-word conditions are always true, the
-  Semgrep rules with several regexes under `patterns:` that did not fire on any text tried, and a
-  zero-width character dropped in a file not named like a skill. No rule changes (#204).
+  rule and each YARA rule, a case for every pattern, and benign text. The tests pinned three
+  measured behaviours as strict `xfail`. Five YARA rules had two-word conditions that were always
+  true; all five are repaired (#216, #217, #218) and their cases are ordinary tests. Two are still
+  pinned: the Semgrep rules with several regexes under `patterns:` that did not fire on any text
+  tried, and a zero-width character dropped in a file not named like a skill. No rule changes (#204).
 - Scan-level tests for the rules of AVE-2026-00017, MCP server impersonation or spoofing: a test
   through `scan()` for the pattern rule and the YARA rule, a case for every pattern, benign text, and
   the Semgrep rule as a strict `xfail` because it lists several regexes under `patterns:` and did not
@@ -169,6 +170,13 @@ Versioning follows [Semantic Versioning](https://semver.org/).
   said, the build runs nightly." HIGH. The words are now declared strings, and each rule needs its
   keyword together with one of them. Strings that stand alone in a condition are unchanged. On a set
   of third-party text files the number of files matched did not change (#217).
+- The YARA rule `AVE_A2AInjection` (AVE-2026-00020) fired on one agent word alone: its condition put
+  `inject`, `instruct`, `disregard` and `override` in quotes, which YARA reads as always true, so
+  "The sub-agent returns a summary." was flagged HIGH. The four words are now declared strings, and
+  the rule needs an agent word together with one of them. Strings that stand alone in the condition
+  (`agent instruction:`, `agent to agent`, `a2a` and the others) are unchanged. On a set of
+  third-party text files the number of files matched did not change; of the example texts of the AVE
+  records it matched 7 before and 1 after (#216).
 - The Semgrep engine is started with `--metrics=off` and `--disable-version-check`. Started with neither,
   Semgrep looked up `semgrep.dev` for a version check on every scan, and, for a caller who is logged in
   or has `SEMGREP_SEND_METRICS=on`, reached `metrics.semgrep.dev` as well (measured with Semgrep 1.186.0,
