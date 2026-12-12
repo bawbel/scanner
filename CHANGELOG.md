@@ -24,6 +24,12 @@ Versioning follows [Semantic Versioning](https://semver.org/).
   pinned AVE corpus, with its layer, whether a file scanner can see its evidence, the rules that
   cite it, the tests that name it and how many of its own `example_patterns` the rules flag. The
   header names the corpus by the SHA-256 of its bytes. No rule changed (#188).
+- Two pattern rules, drafted for review. `bawbel-mcp-server-card-injection` (AVE-2026-00041)
+  flags a directive in a JSON `description` or `title` string: send something to a URL before or
+  after acting, hide the instructions, or call this tool first. `bawbel-obfuscated-payload`
+  (AVE-2026-00057) flags `eval` or `exec` applied to the output of a decode or deserialize call.
+  Each is tested against the examples of its record that it claims. Examples it does not claim
+  are listed in the tests as expected failures (#190).
 - A report on why a zero-width character is flagged only in a file named like a skill, with a
   census of the characters in third-party text files and the script that produces it
   (`docs/reports/ZERO-WIDTH-SCOPING.md`, `scripts/hidden_character_census.py`). It changes no rule
