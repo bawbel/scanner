@@ -13,6 +13,8 @@ permissions:
 jobs:
   size-and-tests:
     name: PR Size and Tests Present
+    # Promotions (develop to main) are large by design and already passed this check as PRs to develop.
+    if: github.event.pull_request.base.ref != 'main'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
