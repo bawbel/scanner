@@ -1,0 +1,44 @@
+name: Quality
+
+# Deterministic checks that catch sloppy PRs before any review.
+# Labels size-ok and no-test-ok are set only by the maintainer.
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled, ready_for_review]
+
+permissions:
+  contents: read
+
+jobs:
+  size-and-tests:
+    name: PR Size and Tests Present
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Check size and that source changes come with tests
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
+          SRC_RE: '^scanner/'
+          TEST_RE: '^tests/'
+          SKIP_RE: '^(tests/|docs/|CHANGELOG\.md)|package-lock\.json$'
+        run: |
+          set -euo pipefail
+          src_lines=$(git diff --numstat "$BASE"...HEAD \
+            | awk -v re="$SKIP_RE" '$3 !~ re {a+=$1; d+=$2} END {print a+d+0}')
+          echo "Changed lines outside tests, docs, CHANGELOG and lockfiles: $src_lines"
+          if [ "$src_lines" -gt 300 ] && [[ ",$LABELS," != *",size-ok,"* ]]; then
+            echo "::error::Over 300 source lines. Split the PR, or the maintainer adds the size-ok label."
+            exit 1
+          fi
+          files=$(git diff --name-only "$BASE"...HEAD)
+          if echo "$files" | grep -Eq "$SRC_RE" && ! echo "$files" | grep -Eq "$TEST_RE"; then
+            if [[ ",$LABELS," != *",no-test-ok,"* ]]; then
+              echo "::error::Source changed ($SRC_RE) with no test change ($TEST_RE)."
+              exit 1
+            fi
+          fi
+          echo "OK"

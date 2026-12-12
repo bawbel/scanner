@@ -558,3 +558,27 @@ top-level docs, `bawbel.yml`, `server.json`, `.github/`) with this checkout's co
 on HIGH. The `bawbel-self-scan` pre-commit hook and the `self-scan` CI job both run it.
 If bawbel finds a security finding in its own code, that is a real finding.
 Fix it before merging.
+
+## Quality bar (read before writing or reviewing any change)
+
+These apply to every PR, human or agent. A reviewer flags each at its line.
+
+1. Tests first. One commit adds tests that fail on the current code; the next
+   makes them pass. The PR body gives both counts.
+2. A test must be able to fail. Do not build the expected value with the same
+   function the code uses. Do not mock the code under test. Check behaviour,
+   not that a function was called.
+3. Do not hide failure. No bare except, no except Exception: pass, no silent
+   default where the caller needs to know something went wrong.
+4. Reuse before adding. Helpers live in scanner/utils.py, strings in
+   scanner/messages.py, limits and settings in scanner/config/default.py.
+5. No dead code, unused parameters, commented-out code, or TODO without an
+   issue number.
+6. Comments say why, not what. Names say what a thing is for.
+7. Keep functions short (about 50 lines) and PRs small (300 source lines).
+8. Every sentence about behaviour in the PR body, CHANGELOG, README, docs or
+   messages has a test or command output behind it. Say what was not checked.
+9. One task per PR. No drive-by refactors or formatting of untouched code.
+10. Detection rules: a positive test from a real attack line and a negative
+    test from a real benign line. A single common word is never a rule on
+    its own.
