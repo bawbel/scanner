@@ -60,6 +60,8 @@ def report_cmd(path: str, fmt: str, no_ignore: bool, recursive: bool) -> None:
     Includes finding details, OWASP mapping, AIVSS v0.8 scores,
     and specific remediation steps for each finding.
 
+    This command does not compute a recommendation. Only `bawbel scan` does.
+
     Examples:
 
         bawbel report ./skill.md
