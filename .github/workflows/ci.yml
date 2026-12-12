@@ -47,6 +47,8 @@ jobs:
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # diff-cover needs origin/develop
 
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
@@ -60,7 +62,13 @@ jobs:
           pip install pytest pytest-cov
 
       - name: Run tests (Stage 1 only - no optional deps)
-        run: python -m pytest tests/ -v --tb=short -m "not integration and not slow" --cov=scanner --cov-report=html
+        run: python -m pytest tests/ -v --tb=short -m "not integration and not slow" --cov=scanner --cov-report=html --cov-report=xml
+
+      - name: Diff coverage (changed lines must be run by the tests)
+        if: matrix.python-version == '3.12'
+        run: |
+          pip install diff-cover==12.0.0
+          diff-cover coverage.xml --compare-branch=origin/develop --fail-under=80
 
       - name: Upload coverage
         if: matrix.python-version == '3.12'

@@ -154,31 +154,3 @@ jobs:
           else
             echo "No security-sensitive files changed"
           fi
-
-  # -- Size check --------------------------------------------------------------
-  pr-size:
-    name: PR Size Check
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-
-      - name: Check PR size
-        run: |
-          lines_changed=$(git diff --stat origin/${{ github.base_ref }}...HEAD \
-            | tail -1 | grep -oP '\d+(?= insertion)' || echo 0)
-          files_changed=$(git diff --name-only origin/${{ github.base_ref }}...HEAD | wc -l)
-
-          echo "Files changed: $files_changed"
-          echo "Lines changed: $lines_changed"
-
-          if [ "$lines_changed" -gt 500 ]; then
-            echo "Large PR ($lines_changed lines) -- consider splitting"
-          fi
-
-          if [ "$files_changed" -gt 20 ]; then
-            echo "Many files ($files_changed) -- consider splitting"
-          fi
-
-          echo "PR size check complete"

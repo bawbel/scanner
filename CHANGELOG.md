@@ -19,6 +19,16 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Four workflows for an agent loop on GitHub: `agent.yml` (answers `@claude` from the maintainer),
+  `agent-queue.yml` (takes one issue labelled `agent:queued` an hour), `agent-review.yml` (reviews
+  ready pull requests and only comments) and `quality.yml` (a pull request over 300 changed lines
+  outside tests, docs and the changelog, or a change under `scanner/` with no change under `tests/`,
+  fails unless the maintainer sets the `size-ok` or `no-test-ok` label). `anthropics/claude-code-action`
+  is pinned to the commit of its `v1.0.297` release. The agent workflows need a repository secret and
+  the Claude GitHub App, which this change does not add. The `Test (Python 3.12)` job runs
+  `diff-cover` (12.0.0) after the tests and fails when under 80% of the changed lines under
+  `scanner/` are run by them. `CLAUDE.md` has a "Quality bar" section (#262).
+
 - `scripts/coverage_matrix.py`, `scripts/coverage_examples.py` and `scripts/coverage_render.py`, and
   the matrix they generate at `docs/reports/COVERAGE-MATRIX.md`: one row per active record of the
   pinned AVE corpus, with its layer, whether a file scanner can see its evidence, the rules that
@@ -146,6 +156,9 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 - `piranha_url`. Use `ave_url`. Removed in 2.0 (#116).
 
 ### Removed
+
+- The `PR Size Check` job of `pr-review.yml`. It only printed a note and passed for a pull request of
+  any size; `quality.yml` replaces it with a check that can fail (#262).
 
 - `action.yml` at the repo root. The GitHub Action is `bawbel/integrations@v1`. Existing
   tags, such as `bawbel/scanner@v1.3.0`, still carry their copy (#92).

@@ -1,0 +1,103 @@
+name: Agent Queue
+
+# Runs one queued agent task per hour. The maintainer queues a task
+# by adding the label agent:queued to an issue he opened. If a run stops
+# early (for example a Claude usage limit), the issue goes back to the queue
+# and the next hourly run continues from the same branch, so work restarts
+# by itself when the limit resets. After 6 failed attempts the issue gets
+# agent:blocked and waits for the maintainer.
+# Scheduled workflows run only from the default branch (main), so this file
+# works after the next promotion.
+
+on:
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: agent-queue
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  issues: write
+  pull-requests: read
+  id-token: write
+  actions: read
+
+jobs:
+  pick:
+    runs-on: ubuntu-latest
+    outputs:
+      issue: ${{ steps.pick.outputs.issue }}
+    steps:
+      - id: pick
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          busy=$(gh issue list -R "$REPO" --label agent:running --state open --json number --jq 'length')
+          if [ "$busy" != "0" ]; then echo "A task is already running."; exit 0; fi
+          n=$(gh issue list -R "$REPO" --label agent:queued --state open --json number,createdAt,author \
+                --jq '[.[] | select(.author.login == "chaksaray")] | sort_by(.createdAt) | .[0].number // empty')
+          if [ -z "$n" ]; then echo "Queue empty."; exit 0; fi
+          gh issue edit "$n" -R "$REPO" --remove-label agent:queued --add-label agent:running
+          echo "issue=$n" >> "$GITHUB_OUTPUT"
+
+  run:
+    needs: pick
+    if: needs.pick.outputs.issue != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      N: ${{ needs.pick.outputs.issue }}
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+    steps:
+      - name: Record start time
+        run: echo "START=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_ENV"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: develop
+          fetch-depth: 0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - uses: anthropics/claude-code-action@a052a3efa871868d76f33efdaf97d0a367b6798d # v1.0.297
+        continue-on-error: true
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          prompt: |
+            Implement GitHub issue #${{ needs.pick.outputs.issue }} in this repository exactly as written. Read it first with: gh issue view ${{ needs.pick.outputs.issue }} --comments
+            Follow CLAUDE.md, including its Quality bar section.
+            Work on branch agent/${{ needs.pick.outputs.issue }}. If that branch already exists on origin, check it out and continue from it: an earlier attempt stopped part way. Otherwise create it from develop.
+            Tests first: one commit with tests that fail on the current code, then the fix. Run the tests and checks the issue names.
+            Push only branch agent/${{ needs.pick.outputs.issue }}. Never push to develop or main. Never merge, close, label, tag, publish or delete.
+            Finish by posting one comment with: gh issue comment ${{ needs.pick.outputs.issue }} --body-file report.md
+            The comment's first line must be exactly: AGENT-REPORT
+            Then: TASK, BRANCH, VERIFY (commands and counts, red then green), DEVIATIONS, UNVERIFIED, DECISIONS owed.
+            If the issue is unclear, post AGENT-REPORT with your questions under DECISIONS and stop.
+          claude_args: |
+            --max-turns 80
+            --allowedTools "Read,Edit,Write,Glob,Grep,Bash(git *),Bash(pip install *),Bash(python -m pytest *),Bash(python3 *),Bash(bawbel *),Bash(pre-commit *),Bash(gh issue view *),Bash(gh issue comment *)"
+      - name: Outcome, requeue if no report
+        if: always()
+        run: |
+          set -euo pipefail
+          reported=$(gh api "repos/$REPO/issues/$N/comments?since=$START" \
+            --jq '[.[] | select(.body | startswith("AGENT-REPORT"))] | length')
+          if [ "$reported" != "0" ]; then
+            gh issue edit "$N" -R "$REPO" --remove-label agent:running --add-label agent:done
+            echo "Task finished with a report."
+            exit 0
+          fi
+          tries=$(gh api "repos/$REPO/issues/$N/comments" \
+            --jq '[.[] | select(.body | startswith("AGENT-RETRY"))] | length')
+          if [ "$tries" -ge 5 ]; then
+            gh issue edit "$N" -R "$REPO" --remove-label agent:running --add-label agent:blocked
+            gh issue comment "$N" -R "$REPO" --body "AGENT-BLOCKED: 6 attempts ended with no report. Run ${{ github.run_id }}. Waiting for the maintainer."
+          else
+            gh issue edit "$N" -R "$REPO" --remove-label agent:running --add-label agent:queued
+            gh issue comment "$N" -R "$REPO" --body "AGENT-RETRY $((tries + 1)): run ${{ github.run_id }} ended with no report (usage limit or error). Requeued; the next hourly run continues from branch agent/$N."
+          fi
