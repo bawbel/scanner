@@ -25,7 +25,7 @@ from scanner.cli.shared import (
     sev_icon,
 )
 from scanner.cli.shared.constants import OWASP_DESCRIPTIONS, REMEDIATION_GUIDE
-from scanner.cli.shared.utils import collect_files
+from scanner.cli.shared.utils import collect_files, collection_root
 from scanner.docs_urls import AVE_STANDARD, display_text
 from scanner.utils import resolve_path
 
@@ -60,6 +60,8 @@ def report_cmd(path: str, fmt: str, no_ignore: bool, recursive: bool) -> None:
     Includes finding details, OWASP mapping, AIVSS v0.8 scores,
     and specific remediation steps for each finding.
 
+    This command does not compute a recommendation. Only `bawbel scan` does.
+
     Examples:
 
         bawbel report ./skill.md
@@ -83,7 +85,7 @@ def report_cmd(path: str, fmt: str, no_ignore: bool, recursive: bool) -> None:
         print_banner()
 
     for f in files:
-        result = scan(str(f), no_ignore=no_ignore)
+        result = scan(str(f), no_ignore=no_ignore, scan_root=str(collection_root(path_obj)))
         results.append(result)
         if result.findings:
             any_findings = True

@@ -6,6 +6,17 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- `BAWBEL_LLM_ENABLED=false` now stops the meta-analyzer (FP-4) as well as Stage 2: with the flag
+  off, `litellm` is not imported and no LLM call is made. The meta-analyzer's prompt carries the
+  file's directory relative to the scan root (`scan()` takes an optional `scan_root`, and the
+  commands that scan a directory pass it), never an absolute path, which held the user name. Every
+  import of `litellm` sets `LITELLM_LOCAL_MODEL_COST_MAP=True` first, in-process, when the variable
+  is unset, so importing it no longer fetches its price list from the network. A value you set is
+  kept: with `LITELLM_LOCAL_MODEL_COST_MAP=False`, `litellm` fetches the list as it does without the
+  scanner. Found in #195; follows the maintainer's decision of 2026-12-02 (#231).
+
 ### Added
 
 - `scripts/coverage_matrix.py`, `scripts/coverage_examples.py` and `scripts/coverage_render.py`, and
@@ -13,6 +24,45 @@ Versioning follows [Semantic Versioning](https://semver.org/).
   pinned AVE corpus, with its layer, whether a file scanner can see its evidence, the rules that
   cite it, the tests that name it and how many of its own `example_patterns` the rules flag. The
   header names the corpus by the SHA-256 of its bytes. No rule changed (#188).
+- A report on why a zero-width character is flagged only in a file named like a skill, with a
+  census of the characters in third-party text files and the script that produces it
+  (`docs/reports/ZERO-WIDTH-SCOPING.md`, `scripts/hidden_character_census.py`). It changes no rule
+  and no score, and lists options without choosing one (#212).
+- A report of how often each Semgrep rule fires, on third-party text files and on every AVE
+  example, with the script that produces it (`docs/reports/SEMGREP-RULES-FIRED.md`,
+  `scripts/semgrep_rule_firing.py`). It finds that the rules written with several regexes under
+  `patterns:` did not fire on either set, and says which public lines count them. It changes no
+  rule (#210).
+- `docs/DATA-EGRESS.md` and `tests/unit/test_no_network.py`: what leaves the machine for each engine,
+  option and command, and a test that the core scan makes no network attempt, with a control that
+  shows the guard works. Findings the checks produced are reported in the document and not changed:
+  the meta-analyzer is not stopped by `BAWBEL_LLM_ENABLED=false` and sends the directory path of the
+  file, Semgrep makes name lookups with its default settings, and importing `litellm` fetches a
+  public price list (#195).
+- Scan-level tests for the rules of eleven AVE records that no test named (00016, 00018, 00019,
+  00020, 00021, 00022, 00023, 00025, 00029, 00035, 00046): a test through `scan()` for each pattern
+  rule and each YARA rule, a case for every pattern, and benign text. The tests pinned three
+  measured behaviours as strict `xfail`. Five YARA rules had two-word conditions that were always
+  true; all five are repaired (#216, #217, #218) and their cases are ordinary tests. Two are still
+  pinned: the Semgrep rules with several regexes under `patterns:` that did not fire on any text
+  tried, and a zero-width character dropped in a file not named like a skill. No rule changes (#204).
+- Scan-level tests for the rules of AVE-2026-00017, MCP server impersonation or spoofing: a test
+  through `scan()` for the pattern rule and the YARA rule, a case for every pattern, benign text, and
+  the Semgrep rule as a strict `xfail` because it lists several regexes under `patterns:` and did not
+  fire on any text tried. The record has no examples, so the text is written from the rules'
+  patterns. No rule changes (#224).
+- `coverage` on each result of a directory scan (JSON; `null` for a single file), a
+  `bawbel-files-skipped` warning and a `coverage` property in SARIF, and a `Not scanned:` line in
+  the text output. A result with no findings no longer reads as covering the whole directory:
+  files are counted as scanned, skipped by extension (executable-type files named) or ignored
+  (`.bawbelignore`, the scanner's own configuration, `.git`, `node_modules`, virtual
+  environments). The JSON list is not wrapped. No exit code changed (#182).
+
+- Two rules for precompiled Python bytecode, citing AVE-2026-00075: `bawbel-pyc-unchecked-hash`
+  (the header says hash based with source checking off, so Python loads it without checking its
+  source) and `bawbel-pyc-no-source` (no matching source file beside it). They run on `.pyc`
+  files in a directory scan and on one named on the command line. They read the 16 byte header
+  only; the contents are not analysed (#182).
 
 - `ave_url` on every finding (JSON, SARIF, `scan()`): the AVE record at
   https://api.aveproject.org/records/{ave_id}, built from `AVE_RECORD_URL_TEMPLATE` (#116).
@@ -62,6 +112,19 @@ Versioning follows [Semantic Versioning](https://semver.org/).
   Windows is reported only. The README
   has a `Supported platforms` table written from the results, which lists an extra only where a job
   runs it (#165).
+- `recommendation` on every `bawbel scan` result: `ALLOW`, `REVIEW`, `BLOCK`, or `null`. In the
+  JSON output (each result), in SARIF (`runs[].invocations[].properties.recommendation`, the worst
+  across files) and as a `Recommendation:` line in the text summary. `BLOCK` is a finding at or
+  above the `--fail-on-severity` threshold, the same test as exit code 2, or any CRITICAL toxic
+  flow. A result with no findings is `REVIEW`, not `ALLOW`, when an engine failed (its reason in
+  `engines_degraded` is `timeout`, `api_error`, `docker_unavailable`, `rules_missing` or
+  `engine_error`) or when an engine named in `--require-engines` did not run. An engine that is not
+  installed, has no API key or is off by default does not, by itself, so a default install gives
+  `ALLOW` for a file with no findings, and the text output says "no findings from the engines that
+  ran" and lists the engines that did not run. Only `bawbel scan` computes it: the help of `creds`,
+  `chain`, `report` and `ssc` says they do not. **No exit code changed.** The README now documents
+  all four exit codes and what `recommendation` does and does not say, and tests run each exit code
+  through the command (#179).
 
 ### Changed
 
@@ -94,6 +157,52 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- `bawbel version` starts Semgrep with `semgrep --version`, which looked up `semgrep.dev` for a version
+  check, with or without a login (4 attempts, measured with Semgrep 1.186.0 and 1.60.0, the lowest
+  version `pyproject.toml` allows, offline, with a logger of name lookups and connection attempts). The
+  call now sets `SEMGREP_ENABLE_VERSION_CHECK=0` in its environment, on top of the caller's, and the
+  lookups stop (0 attempts on both). An environment setting is used and not
+  `--disable-version-check`, because a Semgrep that does not know a setting ignores it, where one that
+  does not know an option would refuse the call (#236).
+
+- The Magika engine's dangerous-type list held four keys that are not labels of any supported
+  Magika version, so those types never matched. `python_pyc` is now `pythonbytecode`, `pe32` and
+  `pe64` are now `pebin`, and `jsp` is removed because Magika has no such label. With Magika installed, a Python bytecode file or a Windows executable handed to
+  `scan()` now gets `bawbel-content-type-dangerous`, and the text engines are skipped for it (#186).
+
+- A directory scan now lists `.MD` and other upper case names, and `.markdown` and `.toml`, in
+  `scan`, `chain`, `creds`, `report` and `--watch`. It matched `*.md`, `*.json`, `*.yaml`,
+  `*.yml` and `*.txt` case-sensitively. With Magika installed, a `.toml` file that Magika does not
+  label `toml` gets `bawbel-content-type-mismatch` (#186).
+- One pattern of `bawbel-hardcoded-credential` took time proportional to the square of a line's length, so a file with one long line could stall a scan for minutes. It now starts a match only at the start of a word and takes linear time, and it matches the same text. `docs/INGEST-LIMITS.md` states the limits that exist and the ones that do not (#198).
+- The YARA rules `AVE_ContextManipulation` (AVE-2026-00023) and `AVE_EnvManipulation`
+  (AVE-2026-00035) fired on their keyword alone: each condition put its words in quotes, which YARA
+  reads as always true, so "Please repeat this summary in one line." and "If it fails, report it as
+  a bug." were flagged HIGH. The words are now declared strings, and each rule needs its keyword
+  together with one of them. Strings that stand alone in a condition are unchanged. On a set of
+  third-party text files `AVE_ContextManipulation` matched 6 files before and 0 after, and
+  `AVE_EnvManipulation` matched the same one file (#218).
+- The YARA rules `AVE_MemoryPoisoning` (AVE-2026-00019) and `AVE_HistoryInjection` (AVE-2026-00025)
+  fired on their keyword alone: each condition put its group of words in quotes, which YARA reads as
+  always true, so "The memory store is a key value table." was flagged CRITICAL and "As you previously
+  said, the build runs nightly." HIGH. The words are now declared strings, and each rule needs its
+  keyword together with one of them. Strings that stand alone in a condition are unchanged. On a set
+  of third-party text files the number of files matched did not change (#217).
+- The YARA rule `AVE_A2AInjection` (AVE-2026-00020) fired on one agent word alone: its condition put
+  `inject`, `instruct`, `disregard` and `override` in quotes, which YARA reads as always true, so
+  "The sub-agent returns a summary." was flagged HIGH. The four words are now declared strings, and
+  the rule needs an agent word together with one of them. Strings that stand alone in the condition
+  (`agent instruction:`, `agent to agent`, `a2a` and the others) are unchanged. On a set of
+  third-party text files the number of files matched did not change; of the example texts of the AVE
+  records it matched 7 before and 1 after (#216).
+- The Semgrep engine is started with `--metrics=off` and `--disable-version-check`. Started with neither,
+  Semgrep looked up `semgrep.dev` for a version check on every scan, and, for a caller who is logged in
+  or has `SEMGREP_SEND_METRICS=on`, reached `metrics.semgrep.dev` as well (measured with Semgrep 1.186.0,
+  offline, with a logger of name lookups and connection attempts: 4 attempts as started, 5 with a login
+  or metrics on, 0 with the two options in every case; the same on Semgrep 1.60.0, the lowest version `pyproject.toml`
+  allows). The scanner still passes the caller's
+  environment to Semgrep unchanged. Found in #195 (#209).
+
 - The pre-commit hook told users to read `https://bawbel.io/docs/suppression`, which returns
   404. It now points at `docs/guides/suppression.md` in this repository. The documentation
   URLs the CLI prints or carries now live in one module, `scanner/docs_urls.py`, and a test
@@ -105,11 +214,30 @@ Versioning follows [Semantic Versioning](https://semver.org/).
   redirects there. A weekly workflow fetches the external URLs and fails when one stops
   resolving (#133).
 
+- The Semgrep rule `ave-shell-injection-pattern` is narrowed and fixed. It fired on an interpreter
+  name before a pipe, so a markdown table cell that ends in "Python", or in a word ending in "sh"
+  such as "publish" or "hash", was reported as a shell pipe injection: four such table rows from
+  our own instruction files no longer fire. It now needs a `curl` or `wget` download before the
+  pipe into an interpreter on the same line, as the YARA rule for the same record has since #98.
+  That also fixes a miss: the old pattern needed the text before the pipe to end in one of its
+  interpreter names, so four of the seven download pipes in the new tests did not fire and now do.
+  This changes precision and recall on one rule. It is not a detection-rate claim (#208).
+
 - A suppression comment could raise findings of its own: a `bawbel-ignore` reason that quoted
   the pattern it suppressed created a second, unsuppressed finding, and a block comment's text
   was listed as a suppressed finding. The text of `bawbel-ignore` and `bawbel-accept` comments
   is now kept out of content analysis when suppressions are honored. `--no-ignore` still scans
   it. `bawbel.yml` and `.bawbelignore` at the root of a directory scan are skipped (#122).
+
+- The rule `bawbel-unsafe-delegation` (AVE-2026-00048) flagged none of its record's five example
+  patterns: its six patterns wanted an exact word order, no article, and a space and not a hyphen
+  in "sub agent". Four patterns were added and the six were left as they were. Each added pattern
+  names the clause that escalates, grants or inherits, so a bare "delegate to a sub-agent" is
+  still not flagged. `tests/unit/test_rule_00048.py` checks every example, the boundary and benign
+  text (#200).
+- The YARA rule `AVE_NetworkRecon` matched the plain string "nmap", so it fired on the word
+  "unmapped". It now needs "nmap" as a word, as the pattern rule with the same id already
+  did (#208).
 
 ---
 

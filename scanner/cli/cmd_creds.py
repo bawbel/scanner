@@ -22,7 +22,7 @@ from scanner.cli.shared import (
     print_json,
     print_scan_result,
 )
-from scanner.cli.shared.utils import collect_files
+from scanner.cli.shared.utils import collect_files, collection_root
 from scanner.scanner import scan
 from scanner.utils import resolve_path
 
@@ -86,6 +86,8 @@ def creds_cmd(
     Filters to credential-related AVE rules only.
     For a full security scan use: bawbel scan
 
+    This command does not compute a recommendation. Only `bawbel scan` does.
+
     Examples:
 
         bawbel creds ./skills/
@@ -111,7 +113,7 @@ def creds_cmd(
         print_banner()
 
     for f in files:
-        result = scan(str(f), no_ignore=no_ignore)
+        result = scan(str(f), no_ignore=no_ignore, scan_root=str(collection_root(path_obj)))
         # Filter to credential findings only - keep suppressed intact for audit
         result.findings = [fi for fi in result.findings if _is_cred_finding(fi)]
         results.append(result)

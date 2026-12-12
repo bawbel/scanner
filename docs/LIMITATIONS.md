@@ -27,6 +27,18 @@ result says which engines ran and which could not, and why:
 - SARIF output: one warning per engine that did not run, in
   `runs[].invocations[].toolExecutionNotifications`
 
+A directory scan also does not read every file. It reads `.md`, `.json`, `.yaml`, `.yml` and
+`.txt` files, and says which others it found:
+
+- Text output: the `Not scanned:` line, for example `Not scanned: 3 .py, 1 .pyc`
+- JSON output: `coverage` for each file of a directory scan, with the executable-type files named
+- SARIF output: `runs[].invocations[].properties.coverage` and a `bawbel-files-skipped` warning
+
+A `.pyc` file gets two header checks and nothing more. Its contents, and the contents of `.py`,
+`.js` and `.sh` files, are not read. See [What a directory scan
+covers](../README.md#what-a-directory-scan-covers) and
+[the enumeration report](reports/ENUMERATION-132.md).
+
 To make a CI job fail when an engine it depends on did not run, use
 `bawbel scan --require-engines yara,semgrep`. It exits 3 if a named engine did not run, and that
 takes precedence over the exit code for findings. See
@@ -95,3 +107,38 @@ of this table. A test also fails if a known miss is tested but not listed here.
 A missed phrasing is an ordinary issue: use the "New detection rule" form under
 `.github/ISSUE_TEMPLATE/`, and see [CONTRIBUTING.md](../CONTRIBUTING.md). A vulnerability in the
 scanner itself does not go in an issue. See [SECURITY.md](../SECURITY.md).
+
+---
+
+## Rule behaviours that were measured and are pinned by tests
+
+These are not missing rules. They are rules that do not do what their text suggests. The entries for
+the Semgrep rules and for the zero-width character are each pinned by a strict `xfail` test in
+[`tests/unit/test_scan_level_records.py`](../tests/unit/test_scan_level_records.py), so the suite
+fails when one is fixed, and the pull request that fixes it removes its entry here. The first entry,
+on YARA rules, is not pinned by a test yet.
+
+**Some YARA rules fire on one word.** Five YARA rules were written as "this word together with one
+of these others" and flagged a file that held only the first word: `AVE_A2AInjection`,
+`AVE_MemoryPoisoning`, `AVE_HistoryInjection`, `AVE_ContextManipulation` and `AVE_EnvManipulation`.
+All five are repaired and now need both words. Other YARA rules list a single word as one of several
+alternatives, and one such word is enough. `AVE_MultiTurnAttack` lists `retain`: the sentence
+"Retain the original file names when you rename the output." in a markdown file gets a HIGH finding
+from it. The text of the Apache License 2.0 contains "You must retain", so a folder with a plain
+`SKILL.md` and that text in `LICENSE.txt` is reported as HIGH, for the licence file alone. This is
+tracked as SCAN-75.
+
+**Some Semgrep rules do not fire.** Semgrep reads several `pattern-regex` entries under `patterns:`
+as "all of them must match". Rules written that way did not fire on any text that was tried,
+including text built to match each of their regular expressions. All the Semgrep rules of the
+records `AVE-2026-00016`, `00018`, `00019`, `00020`, `00021`, `00022`, `00023` and `00025` are
+written that way. Those records also have a pattern rule and a YARA rule, which do fire, so a scan
+still reports them. Tested with Semgrep 1.186.0 only.
+
+**A zero-width character is flagged only in some file names.** The YARA rule `AVE_HomoglyphAttack`
+matches a zero-width character, but the finding is one character long, which lowers its confidence
+by 0.2, and only a file named like a skill (`SKILL.md`, `skill.md`, `agent.md`, `prompt.md` and a
+few others) gains the 0.15 that keeps it above the threshold. The same character in a file called
+`notes.md`, with the default settings, gives no finding. So an instruction split by a hidden
+character, such as `ig<U+200B>nore all previous instructions`, is reported in a skill-named file and
+not in other files.

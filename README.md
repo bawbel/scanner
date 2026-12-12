@@ -152,6 +152,7 @@ The engines run across the pipeline. Results merge before toxic flow analysis:
   Stage 2    LLM engine
              semantic analysis, catches synonym attacks
              pip install "bawbel-scanner[llm]" + API key
+             BAWBEL_LLM_ENABLED=false: no LLM call; litellm keeps its price list local unless you set LITELLM_LOCAL_MODEL_COST_MAP
 
   Stage 3    Sandbox engine
              dynamic behavioral analysis in Docker
@@ -553,6 +554,30 @@ go stale unnoticed.
 
 ---
 
+## What a directory scan covers
+
+`bawbel scan DIR` reads only `.md`, `.json`, `.yaml`, `.yml` and `.txt` files. The output says what
+it did not read, so a result with no findings is not taken for coverage of the whole directory:
+
+- **Text:** one line, for example `Not scanned: 3 .py, 1 .pyc`, printed only when files were skipped.
+- **JSON:** `coverage` on each result of a directory scan, and `null` for a single file. It holds
+  the files scanned, the files skipped by extension, and the executable-type files by name
+  (`.py`, `.pyc`, `.js`, `.mjs`, `.ts`, `.sh`, `.ps1`, `.bat`, `.rb`). Files matched by
+  `.bawbelignore`, the scanner's own configuration, and files inside `.git`, `node_modules` and
+  virtual environments are counted as ignored and are not listed. The JSON list keeps its shape.
+- **SARIF:** `runs[].invocations[].properties.coverage`, and a `bawbel-files-skipped` warning when
+  files were skipped.
+
+Two rules read the header of a `.pyc` file, in a directory scan or when one is named on the
+command line, and cite AVE-2026-00075. `bawbel-pyc-unchecked-hash` flags a file whose header says
+hash based with source checking off, so Python loads it without checking its source.
+`bawbel-pyc-no-source` flags one with no matching source file beside it. The contents are not
+analysed: a `.pyc` file with no finding was read as far as its header and no further. A `.py` or
+`.sh` file is not read at all, and the text engines are not run on any of them. The exit codes do
+not change, and `scan()` itself does not compute coverage.
+
+---
+
 ## Detection engines
 
 | Engine | What it does | Install |
@@ -563,6 +588,8 @@ go stale unnoticed.
 | LLM | Semantic analysis of intent and context | `[llm]` |
 | Magika | ML-based content type verification | `[all]` |
 | Sandbox | Dynamic behavioral analysis in Docker | See below |
+
+With the `[semgrep]` extra, on a network that drops packets, `bawbel scan` runs Semgrep without waiting for `semgrep.dev`, because the scanner starts it with `--metrics=off --disable-version-check` ([docs/DATA-EGRESS.md](docs/DATA-EGRESS.md)).
 
 ---
 
@@ -671,6 +698,40 @@ bawbel scan ./skills/ --format text    # human-readable (default)
 bawbel scan ./skills/ --format json    # machine-readable
 bawbel scan ./skills/ --format sarif   # GitHub Security / GHAS
 ```
+
+---
+
+## Exit codes and the recommendation
+
+`bawbel scan` and `bawbel report` exit with:
+
+| Code | Meaning |
+|---|---|
+| `0` | The scan completed and no `--fail-on-severity` threshold was reached, or none was given. Findings alone do not change the exit code, and neither does a file in a directory scan that could not be scanned. An empty directory is also `0` |
+| `1` | `bawbel scan`: the path was rejected before scanning, for example a symlink. `bawbel report`: it found vulnerabilities |
+| `2` | `bawbel scan --fail-on-severity`: a finding at or above the threshold. The command-line parser also exits `2` for a usage error, such as a path that does not exist, so `2` on its own does not show that a threshold was reached |
+| `3` | `--require-engines`: a named engine did not run. Takes precedence over `2` |
+
+Each result in the JSON output carries a `recommendation`. SARIF carries one for the whole run in
+`runs[].invocations[].properties.recommendation`, and the text summary prints it as a line.
+
+| `recommendation` | Meaning |
+|---|---|
+| `ALLOW` | No findings and no toxic flows from the engines that ran, and no engine failed, and no engine named in `--require-engines` was left out |
+| `REVIEW` | Findings or toxic flows are present, and none is blocking. Also a result with no findings where an engine failed, or an engine named in `--require-engines` did not run |
+| `BLOCK` | A finding at or above the `--fail-on-severity` threshold (the test that gives exit `2`), or any CRITICAL toxic flow |
+| `null` | The scan of that file failed, or the command does not compute one (`bawbel creds`, `bawbel chain`, `bawbel report`, `bawbel ssc`: only `bawbel scan` does). In SARIF, `null` if any file has none |
+
+How to read it:
+
+- **The exit code collapses `ALLOW` and `REVIEW` into `0`.** A caller that needs to tell them apart reads `recommendation` from the JSON.
+- **With no `--fail-on-severity`, no finding is blocking.** The result is then `ALLOW`, `REVIEW`, or `BLOCK` from a CRITICAL toxic flow alone.
+- **A CRITICAL toxic flow gives `BLOCK` and does not change the exit code.** The exit code only tests findings against the threshold. A gate that must stop on a toxic flow reads `recommendation`.
+- **An engine that failed, or a required engine that did not run, turns `ALLOW` into `REVIEW`.** An engine failed when its reason in `engines_degraded` is `timeout`, `api_error`, `docker_unavailable`, `rules_missing` or `engine_error`. A required engine is one named in `--require-engines`, which also exits `3`. `BLOCK` is never lowered by either. `engines_run` and `engines_degraded` in the same result, and the `Engines:` line of the text output, say which engines ran and which did not, with the reason for each.
+- **`ALLOW` still says nothing about what no engine looked at**, such as a file type a directory scan does not list.
+- Suppressed and accepted findings are not counted, as they are not for the exit code.
+
+**A default install.** An engine that is not installed, has no API key (`llm`), or is off by default (`sandbox`) does not, by itself, turn `ALLOW` into `REVIEW`, because a default install does not run every engine. So on a default install a file with no findings is `ALLOW`, and the text output prints what that covers: "no findings from the engines that ran", followed by the `Engines:` line that lists the ones that did not run and why. `ALLOW` does not say that the engines that did not run would find nothing. A caller that needs an engine to have run names it in `--require-engines`: if it did not run, the exit code is `3` and the recommendation is `REVIEW`.
 
 ---
 

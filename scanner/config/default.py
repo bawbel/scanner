@@ -44,6 +44,20 @@ COMPONENT_EXTENSIONS: dict[str, str] = {
 }
 
 
+# The file types a directory scan reads (`bawbel scan`, `chain`, `creds`, `report`, and --watch).
+# Matched on the end of the file name, case-insensitively, so `NOTES.MD` is read. One place, so
+# the collector and the watcher cannot disagree.
+SCANNED_EXTENSIONS: tuple[str, ...] = (
+    ".md",
+    ".json",
+    ".yaml",
+    ".yml",
+    ".txt",
+    ".markdown",
+    ".toml",
+)
+
+
 # ── Suppression comments ───────────────────────────────────────────────────────
 
 # The longest bawbel-ignore / bawbel-accept HTML comment, in characters, whose text is kept
@@ -54,6 +68,41 @@ SUPPRESSION_COMMENT_MAX_CHARS = 1000
 # The scanner's own configuration, written by `bawbel init`. Skipped at the root of a
 # directory scan. The same names deeper in a tree, or named on the command line, are scanned.
 SCANNER_CONFIG_FILES: tuple[str, ...] = (".bawbelignore", "bawbel.yml")
+
+# ── Coverage: what a directory scan did not read (issue 182) ──────────────────
+
+# File types a component can carry code in. A directory scan does not read them, and the coverage
+# report names the ones it found. Lower case, with the dot. Only types with evidence in the
+# issue 177 report are listed; no other type is flagged by presence.
+EXECUTABLE_EXTENSIONS: tuple[str, ...] = (
+    ".py",
+    ".pyc",
+    ".js",
+    ".mjs",
+    ".ts",
+    ".sh",
+    ".ps1",
+    ".bat",
+    ".rb",
+)
+
+# Directories whose files the coverage report counts as ignored and never lists. A directory that
+# holds VENV_MARKER_FILE is a virtual environment and is treated the same way. This changes what
+# is counted, not what is scanned: a text file inside one is still scanned.
+COVERAGE_EXCLUDED_DIRS: tuple[str, ...] = (".git", "node_modules")
+VENV_MARKER_FILE = "pyvenv.cfg"
+
+# The most executable-type files the coverage report names (the rest are counted), and the most
+# extensions it lists (the rest are folded into "(other)"). Both bound the size of the output.
+COVERAGE_MAX_NAMED_FILES = 50
+COVERAGE_MAX_EXTENSION_KEYS = 50
+
+# Precompiled bytecode. The header is read, never the code object.
+PYC_EXTENSION = ".pyc"
+PYC_HEADER_BYTES = 16
+# First magic number whose header carries the PEP 552 flags field (Python 3.7a4, from the table in
+# importlib._bootstrap_external). Older files have a timestamp in that position instead.
+PYC_PEP552_MIN_MAGIC = 3392
 
 
 # ── Logging ────────────────────────────────────────────────────────────────────
@@ -142,6 +191,10 @@ LLM_ENABLED = bool(os.environ.get("ANTHROPIC_API_KEY") or os.environ.get("OPENAI
 LLM_MODEL = os.environ.get("BAWBEL_LLM_MODEL", "claude-sonnet-4-20250514")
 LLM_MAX_TOKENS = int(os.environ.get("BAWBEL_LLM_MAX_TOKENS", "1000"))
 LLM_TIMEOUT = int(os.environ.get("BAWBEL_LLM_TIMEOUT_SEC", "60"))
+
+# litellm fetches its model price list over the network when it is imported, unless this
+# variable is "True". The scanner sets it before every import of litellm (utils.import_litellm).
+LITELLM_LOCAL_COST_MAP_ENV = "LITELLM_LOCAL_MODEL_COST_MAP"
 
 
 # ── Stage 3: Behavioral sandbox (future) ──────────────────────────────────────

@@ -15,17 +15,25 @@ from scanner.scanner import scan, SEVERITY_SCORES
 from scanner.cli.shared import (
     console,
     print_banner,
+    print_not_scanned,
     print_scan_result,
     print_json,
     print_sarif,
     worst_severity_score,
 )
+from scanner.cli.shared.coverage import (
+    add_bytecode_findings,
+    build_coverage,
+    bytecode_results,
+)
 from scanner.cli.shared.utils import (
     collect_files,
+    collection_root,
     missing_required_engines,
     parse_required_engines,
 )
-from scanner.config import EXIT_CODE_ENGINE_MISSING
+from scanner.config import EXIT_CODE_ENGINE_MISSING, SCANNED_EXTENSIONS
+from scanner.core.recommendation import recommend
 from scanner.utils import resolve_path
 
 
@@ -59,7 +67,7 @@ def _run_watch(path: str, fmt: str, fail_on_severity: str, recursive: bool) -> N
         sys.exit(1)
     watch_dir = path_obj if path_obj.is_dir() else path_obj.parent
 
-    WATCHED_EXTS = {".md", ".yaml", ".yml", ".json", ".txt"}
+    WATCHED_EXTS = set(SCANNED_EXTENSIONS)
 
     def _do_scan(changed_path: str | None = None) -> None:
         target = changed_path or path
@@ -72,7 +80,8 @@ def _run_watch(path: str, fmt: str, fail_on_severity: str, recursive: bool) -> N
         console.print(f"\n[dim]{ts}[/]  [bold #1DB894]↺[/]  Re-scanning after change...\n")
         results = []
         for f in files:
-            result = scan(str(f))
+            result = scan(str(f), scan_root=str(watch_dir))
+            result.recommendation = recommend(result, fail_on_severity)
             results.append(result)
             if fmt == "text":
                 print_scan_result(result, show_report_hint=False)
@@ -164,7 +173,12 @@ def scan_cmd(  # noqa: PLR0913
     no_ignore: bool,
     require_engines: list[str],
 ) -> None:
-    """Scan an agentic AI component for AVE vulnerabilities."""
+    """Scan an agentic AI component for AVE vulnerabilities.
+
+    Each result carries a recommendation (ALLOW, REVIEW or BLOCK) next to the exit code. Of the
+    commands that scan, only this one computes it. ALLOW means no findings from the engines that
+    ran: the output lists which engines ran and which did not.
+    """
     if watch:
         _run_watch(path, fmt, fail_on_severity, recursive)
         return
@@ -176,8 +190,19 @@ def scan_cmd(  # noqa: PLR0913
     files = collect_files(path_obj, recursive)
     scan_root = Path.cwd()
 
-    if not files:
+    # A directory scan says what it did not read (issue #182), and checks the header of any .pyc
+    # file. The contents of a .pyc file are not analysed.
+    coverage = None
+    bytecode = []
+    if path_obj.is_dir():
+        report = build_coverage(path_obj, recursive, files, no_ignore=no_ignore)
+        coverage = report.summary
+        bytecode = bytecode_results(report.pyc_paths)
+
+    if not files and not bytecode:
         console.print("[yellow]No scannable files found.[/]")
+        if fmt == "text":
+            print_not_scanned(coverage)
         sys.exit(0)
 
     results = []
@@ -185,7 +210,10 @@ def scan_cmd(  # noqa: PLR0913
         print_banner()
 
     for f in files:
-        result = scan(str(f), no_ignore=no_ignore)
+        result = scan(str(f), no_ignore=no_ignore, scan_root=str(collection_root(path_obj)))
+        if f.suffix.lower() == ".pyc":  # named on the command line: add the header findings
+            add_bytecode_findings(result, f, no_ignore=no_ignore)
+        result.recommendation = recommend(result, fail_on_severity, require_engines)
         results.append(result)
         if fmt == "text":
             print_scan_result(
@@ -193,6 +221,17 @@ def scan_cmd(  # noqa: PLR0913
                 show_report_hint=(len(files) == 1),
                 scan_root=scan_root,
             )
+
+    for result in bytecode:
+        result.recommendation = recommend(result, fail_on_severity, require_engines)
+        results.append(result)
+        if fmt == "text":
+            print_scan_result(result, show_report_hint=False, scan_root=scan_root)
+
+    for result in results:
+        result.coverage = coverage
+    if fmt == "text":
+        print_not_scanned(coverage)
 
     if fmt == "json":
         print_json(results)

@@ -67,6 +67,13 @@ Fields: `provider`, `model`, `prompt_tokens`, `completion_tokens`, `latency_ms`,
 Lives in `ScanResult.inference_usage`. Never estimated: a call with no reported usage has no
 InferenceUsage. Holds no API key, prompt text, or file content.
 
+**Coverage**
+What a directory scan read and did not read: files scanned, files skipped by extension
+(executable-type files named), files ignored (counted, never listed).
+Lives in `ScanResult.coverage`, the same object on each result of one directory scan, `None` for
+a single file and for `scan()` itself. Set by `bawbel scan`, from `scanner/cli/shared/coverage.py`.
+Not a verdict: it says what was not read, not what the unread files contain.
+
 ---
 
 ## Evidence metadata (PFEM model — Issues #69-72)
@@ -144,6 +151,8 @@ Formula: `((cvss_base + aars) / 2) * thm * mitigation_factor`
 **AARS** — Agentic Attack Risk Score. Sum of 10 amplification factors.
 
 **RiskScore** — max AIVSS across all active Findings AND ToxicFlows.
+
+**Recommendation**: ALLOW | REVIEW | BLOCK, or None. Set by `bawbel scan` from the findings, the toxic flows and the `--fail-on-severity` threshold (scanner/core/recommendation.py). ALLOW needs no findings and no toxic flows from the engines that ran, no engine that failed, and no engine named in `--require-engines` left out; one of those gives REVIEW. An engine that is not installed, has no key or is off by default does not. Not an exit code and not a verdict on the component: the exit code is unchanged and collapses ALLOW and REVIEW.
 
 **Confidence** — float 0.0–1.0. Certainty of the finding. NOT severity.
 
