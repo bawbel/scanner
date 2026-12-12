@@ -152,6 +152,8 @@ Formula: `((cvss_base + aars) / 2) * thm * mitigation_factor`
 
 **RiskScore** — max AIVSS across all active Findings AND ToxicFlows.
 
+**Recommendation**: ALLOW | REVIEW | BLOCK, or None. Set by `bawbel scan` from the findings, the toxic flows and the `--fail-on-severity` threshold (scanner/core/recommendation.py). ALLOW needs no findings and no toxic flows from the engines that ran, no engine that failed, and no engine named in `--require-engines` left out; one of those gives REVIEW. An engine that is not installed, has no key or is off by default does not. Not an exit code and not a verdict on the component: the exit code is unchanged and collapses ALLOW and REVIEW.
+
 **Confidence** — float 0.0–1.0. Certainty of the finding. NOT severity.
 
 ---

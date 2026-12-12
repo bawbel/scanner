@@ -53,6 +53,8 @@ def scan_server_card_cmd(url: str, fmt: str, fail_on_severity: str) -> None:
     Scans all tool descriptions, parameter descriptions, and config
     schemas using the full detection pipeline.
 
+    This command does not compute a recommendation. Only `bawbel scan` does.
+
     Examples:
 
         bawbel scan-server-card https://api.example.com

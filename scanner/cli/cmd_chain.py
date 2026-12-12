@@ -93,6 +93,8 @@ def chain_cmd(
 
     For a full security scan use: bawbel scan
 
+    This command does not compute a recommendation. Only `bawbel scan` does.
+
     Examples:
 
         bawbel chain ./skills/
