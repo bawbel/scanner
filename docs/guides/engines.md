@@ -172,7 +172,8 @@ BAWBEL_MAGIKA_ENABLED=false   # disable Stage 0 (default: true)
 
 **File:** `scanner/engines/meta_analyzer.py`
 **Requires:** LLM engine (`pip install "bawbel-scanner[llm]"` + API key)
-**Always runs:** No - skips silently if LLM not configured
+**Always runs:** No - skips silently if LLM not configured, and `BAWBEL_LLM_ENABLED=false`
+turns it off completely: `litellm` is not imported and nothing is sent.
 
 ### Purpose
 
@@ -748,7 +749,7 @@ promoted to AVE records in future releases.
 BAWBEL_LLM_MODEL=claude-haiku-4-5-20251001   # explicit model override
 BAWBEL_LLM_MAX_CHARS=8000                     # truncate large files before sending
 BAWBEL_LLM_TIMEOUT=30                         # API call timeout in seconds
-BAWBEL_LLM_ENABLED=false                      # disable Stage 2 entirely
+BAWBEL_LLM_ENABLED=false                      # no LLM call at all: Stage 2 and the meta-analyzer (FP-4)
 ```
 
 ### Common errors

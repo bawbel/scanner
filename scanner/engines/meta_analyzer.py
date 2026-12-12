@@ -36,7 +36,7 @@ from pathlib import Path
 
 from scanner.core.inference_usage import record_inference
 from scanner.models import Finding
-from scanner.utils import Timer, get_logger
+from scanner.utils import Timer, get_logger, import_litellm, path_context
 
 log = get_logger(__name__)
 
@@ -85,6 +85,7 @@ def run_meta_analysis(
     content: str,
     file_path: str,
     magika_label: str = "unknown",
+    scan_root: str | None = None,
 ) -> list[Finding]:
     """
     Run meta-analysis FP filter on medium-confidence findings.
@@ -92,11 +93,16 @@ def run_meta_analysis(
     Sends enriched context to LLM - one call per file covering all
     medium-confidence findings. Reclassifies based on LLM verdict.
 
+    BAWBEL_LLM_ENABLED=false turns it off completely: nothing is imported and nothing is sent.
+    The prompt carries the file name and its directory relative to scan_root, never an
+    absolute path.
+
     Args:
         findings:     All findings after confidence scoring (active only).
         content:      Raw file content string.
-        file_path:    Resolved absolute path.
+        file_path:    Resolved absolute path (read here, never sent as is).
         magika_label: Content type from Magika Stage 0 (if available).
+        scan_root:    The directory the scan started from. None: the file's own directory.
 
     Returns:
         Updated findings list with verdicts applied.
@@ -105,13 +111,21 @@ def run_meta_analysis(
     if not META_ANALYZER_ENABLED:
         return findings
 
+    # A user who turned the LLM off gets no LLM call from any stage. Read at call time from the
+    # engine's own setting, before litellm is imported or anything is built.
+    from scanner.engines import llm_engine  # noqa: PLC0415
+
+    if not llm_engine.LLM_ENABLED:
+        log.debug("Meta-analyzer: BAWBEL_LLM_ENABLED=false - skipping FP filter")
+        return findings
+
     medium = [f for f in findings if META_MIN_CONFIDENCE <= f.confidence <= META_MAX_CONFIDENCE]
 
     if not medium:
         return findings
 
     try:
-        import litellm  # optional  # noqa: PLC0415,F401
+        import_litellm()  # optional
     except ImportError:
         log.debug("Meta-analyzer: litellm not installed - skipping FP filter")
         return findings
@@ -137,7 +151,7 @@ def run_meta_analysis(
     )
 
     with Timer() as t:
-        verdicts = _call_llm(medium, content, file_path, magika_label)
+        verdicts = _call_llm(medium, content, file_path, magika_label, scan_root)
 
     if verdicts is None:
         return findings
@@ -179,9 +193,10 @@ def _call_llm(
     content: str,
     file_path: str,
     magika_label: str,
+    scan_root: str | None = None,
 ) -> list[dict] | None:
     """Build the enriched context package and call the LLM."""
-    import litellm  # noqa: PLC0415,F401
+    litellm = import_litellm()
 
     path = Path(file_path)
 
@@ -214,7 +229,7 @@ def _call_llm(
         {
             "file": path.name,
             "file_type": magika_label,
-            "path_context": str(path.parent),
+            "path_context": path_context(path, scan_root),
             "total_lines": len(content_lines),
             "findings": findings_context,
         },

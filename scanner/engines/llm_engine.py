@@ -38,7 +38,14 @@ from scanner.core.engine_ledger import error_code, report_degraded, report_ran
 from scanner.core.inference_usage import record_inference
 from scanner.messages import Errors, Logs
 from scanner.models import DegradedReason, Finding, Severity
-from scanner.utils import Timer, get_logger, parse_cvss, parse_severity, truncate_match
+from scanner.utils import (
+    Timer,
+    get_logger,
+    import_litellm,
+    parse_cvss,
+    parse_severity,
+    truncate_match,
+)
 
 log = get_logger(__name__)
 
@@ -138,7 +145,7 @@ def _call_llm(model: str, content: str) -> Optional[str]:
         import logging
 
         logging.getLogger("LiteLLM").setLevel(logging.ERROR)
-        import litellm
+        litellm = import_litellm()
 
         litellm.suppress_debug_info = True
     except ImportError:
