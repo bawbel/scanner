@@ -157,7 +157,7 @@ def _make_finding(
 # ── Main public API ───────────────────────────────────────────────────────────
 
 
-def scan(file_path: str, no_ignore: bool = False) -> ScanResult:
+def scan(file_path: str, no_ignore: bool = False, scan_root: str | None = None) -> ScanResult:
     """
     Scan an agentic AI component for AVE vulnerabilities.
 
@@ -175,6 +175,8 @@ def scan(file_path: str, no_ignore: bool = False) -> ScanResult:
     Args:
         file_path: Path to the component file (any string - will be validated)
         no_ignore: If True, skip all suppressions - audit mode
+        scan_root: The directory the scan started from. The meta-analyzer's prompt carries the
+                   file's directory relative to it. None: the file's own directory.
 
     Returns:
         ScanResult with findings, suppressed_findings, risk_score,
@@ -302,6 +304,7 @@ def scan(file_path: str, no_ignore: bool = False) -> ScanResult:
             content=content,
             file_path=str(path),
             magika_label=magika_label,
+            scan_root=scan_root,
         )
         meta_fp = [f for f in active_findings if f.suppressed]
         active_findings = [f for f in active_findings if not f.suppressed]
