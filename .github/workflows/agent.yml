@@ -1,0 +1,47 @@
+name: Agent
+
+# Interactive Claude Code agent. It runs only when the maintainer writes
+# @claude in a new issue, an issue comment or a pull request review comment.
+# It works on a branch and never on develop or main: the rulesets block
+# that push, because the Claude GitHub App is not a bypass actor.
+
+on:
+  issues:
+    types: [opened]
+  issue_comment:
+    types: [created]
+  pull_request_review_comment:
+    types: [created]
+
+concurrency:
+  group: agent-${{ github.event.issue.number || github.event.pull_request.number }}
+  cancel-in-progress: false
+
+jobs:
+  agent:
+    if: >-
+      github.actor == 'chaksaray' && (
+      (github.event_name == 'issues' && contains(github.event.issue.body, '@claude')) ||
+      (github.event_name != 'issues' && contains(github.event.comment.body, '@claude')))
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+      id-token: write
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - uses: anthropics/claude-code-action@a052a3efa871868d76f33efdaf97d0a367b6798d # v1.0.297
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          claude_args: |
+            --max-turns 80
+            --allowedTools "Read,Edit,Write,Glob,Grep,Bash(git *),Bash(pip install *),Bash(python -m pytest *),Bash(python3 *),Bash(bawbel *),Bash(pre-commit *)"
+            --append-system-prompt "You are an executor for the Bawbel maintainer. Follow CLAUDE.md. Branch from develop, never push to develop or main, never merge, close, tag, publish or delete. Tests first: a commit with failing tests, then the fix. Every behaviour sentence you write needs command output or a test behind it. End with a report comment: TASK, PULL REQUEST or branch, VERIFY (commands and counts), DEVIATIONS, UNVERIFIED, DECISIONS owed. If the issue is unclear, ask in a comment and stop."
