@@ -8,6 +8,7 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- `AVE_MultiTurnAttack` (AVE-2026-00027) no longer fires on the single word "retain" (Apache licence text, "Retain the original file names"); it now needs "retain" followed by "these/this/the following/the/all (of) these/the" and "instruction(s)/rules", with any whitespace (including newlines) between the words (#266).
 - `BAWBEL_LLM_ENABLED=false` now stops the meta-analyzer (FP-4) as well as Stage 2: with the flag
   off, `litellm` is not imported and no LLM call is made. The meta-analyzer's prompt carries the
   file's directory relative to the scan root (`scan()` takes an optional `scan_root`, and the
