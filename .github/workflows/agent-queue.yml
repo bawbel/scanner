@@ -9,10 +9,15 @@ name: Agent Queue
 # Scheduled workflows run only from the default branch (main), so this file
 # works after the next promotion.
 
+# GitHub runs schedules best effort (in Dec 2026 the hourly cron fired about once a day),
+# so a task also starts when the maintainer adds agent:queued, and a finished task starts
+# the next one. The hourly schedule stays for retries after a usage limit.
 on:
   schedule:
     - cron: "17 * * * *"
   workflow_dispatch:
+  issues:
+    types: [labeled]
 
 concurrency:
   group: agent-queue
@@ -23,10 +28,13 @@ permissions:
   issues: write
   pull-requests: read
   id-token: write
-  actions: read
+  actions: write  # only to start the next queued task with gh workflow run
 
 jobs:
   pick:
+    if: >-
+      github.event_name != 'issues' ||
+      (github.event.label.name == 'agent:queued' && github.event.sender.login == 'chaksaray')
     runs-on: ubuntu-latest
     outputs:
       issue: ${{ steps.pick.outputs.issue }}
@@ -90,6 +98,11 @@ jobs:
           if [ "$reported" != "0" ]; then
             gh issue edit "$N" -R "$REPO" --remove-label agent:running --add-label agent:done
             echo "Task finished with a report."
+            # Start the next task now. Only after a report: a run that hit a usage limit
+            # waits for the hourly schedule instead of starting itself again at once.
+            next=$(gh issue list -R "$REPO" --label agent:queued --state open --json author \
+                     --jq '[.[] | select(.author.login == "chaksaray")] | length')
+            if [ "$next" != "0" ]; then gh workflow run agent-queue.yml -R "$REPO" --ref main; fi
             exit 0
           fi
           tries=$(gh api "repos/$REPO/issues/$N/comments" \
