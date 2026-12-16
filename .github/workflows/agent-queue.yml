@@ -38,6 +38,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       issue: ${{ steps.pick.outputs.issue }}
+      model: ${{ steps.pick.outputs.model }}
     steps:
       - id: pick
         env:
@@ -52,6 +53,12 @@ jobs:
           if [ -z "$n" ]; then echo "Queue empty."; exit 0; fi
           gh issue edit "$n" -R "$REPO" --remove-label agent:queued --add-label agent:running
           echo "issue=$n" >> "$GITHUB_OUTPUT"
+          # Model per task, from the issue's label. No label means sonnet. opus wins over haiku.
+          labels=" $(gh issue view "$n" -R "$REPO" --json labels --jq '[.labels[].name] | join(" ")') "
+          model=sonnet
+          case "$labels" in *" model:opus "*) model=opus ;; *" model:haiku "*) model=haiku ;; esac
+          echo "model=$model" >> "$GITHUB_OUTPUT"
+          echo "Task #$n on model $model."
 
   run:
     needs: pick
@@ -87,6 +94,7 @@ jobs:
             Then: TASK, BRANCH, VERIFY (commands and counts, red then green), DEVIATIONS, UNVERIFIED, DECISIONS owed.
             If the issue is unclear, post AGENT-REPORT with your questions under DECISIONS and stop.
           claude_args: |
+            --model ${{ needs.pick.outputs.model }}
             --max-turns 80
             --allowedTools "Read,Edit,Write,Glob,Grep,Bash(git *),Bash(pip install *),Bash(python -m pytest *),Bash(python3 *),Bash(bawbel *),Bash(pre-commit *),Bash(gh issue view *),Bash(gh issue comment *)"
       - name: Outcome, requeue if no report
