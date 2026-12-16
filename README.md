@@ -510,7 +510,7 @@ AVE-2026-00046  MCP Tool Hook Hijacking                         AIVSS 9.2  CRITI
 | AIVSS | v<!-- count:aivss_spec -->0.8<!-- /count -->, every record scored |
 | Crosswalks | OWASP MCP Top 10, MITRE ATLAS, NIST AI RMF, OWASP AST10 |
 
-In this scanner, <!-- count:uncovered -->46<!-- /count --> of the <!-- count:published -->89<!-- /count --> published records have no detection rule in this scanner. <!-- count:uncovered_static -->27<!-- /count --> of them are
+In this scanner, <!-- count:uncovered -->46<!-- /count --> of the <!-- count:published -->89<!-- /count --> published records have no detection rule. <!-- count:uncovered_static -->27<!-- /count --> of them are
 `static_detection` records that a rule could catch and are the scanner's backlog. The
 other <!-- count:uncovered_runtime -->19<!-- /count --> are runtime-stage records (<!-- count:runtime_observed -->17<!-- /count --> `runtime_observed`, <!-- count:runtime_drift_detected -->2<!-- /count --> `runtime_drift_detected`):
 they describe behavior that only shows up while an agent runs, so static analysis of a
