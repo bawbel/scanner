@@ -8,6 +8,7 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- The README "AVE Records" badge is written as HTML by `scripts/sync_record_counts.py`, so GitHub renders it instead of showing raw text, and the sentence at the "uncovered" count no longer starts with a marker (#271).
 - `AVE_MultiTurnAttack` (AVE-2026-00027) no longer fires on the single word "retain" (Apache licence text, "Retain the original file names"); it now needs "retain" followed by "these/this/the following/the/all (of) these/the" and "instruction(s)/rules", with any whitespace (including newlines) between the words (#266).
 - `BAWBEL_LLM_ENABLED=false` now stops the meta-analyzer (FP-4) as well as Stage 2: with the flag
   off, `litellm` is not imported and no LLM call is made. The meta-analyzer's prompt carries the

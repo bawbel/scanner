@@ -18,7 +18,7 @@
      edit a number between count markers by hand: run the script. CI runs it with --check.
      To pick up newly published records: python scripts/sync_record_counts.py --update-ref -->
 <!-- counts:corpus ref=f0a112f158d08bec0611c7548da6b2728d695ffe -->
-<!-- count:badge -->[![AVE Records](https://img.shields.io/badge/AVE_Records-89-green.svg)](https://aveproject.org)<!-- /count -->
+<!-- count:badge --><a href="https://aveproject.org"><img alt="AVE Records" src="https://img.shields.io/badge/AVE_Records-89-green.svg"></a><!-- /count -->
 [![MCP Registry](https://img.shields.io/badge/MCP_Registry-listed-purple.svg)](https://registry.modelcontextprotocol.io)
 
 <!-- [![Star History Chart](https://api.star-history.com/svg?repos=bawbel/scanner&type=Date)](https://star-history.com/#bawbel/scanner&Date) -->
@@ -510,7 +510,7 @@ AVE-2026-00046  MCP Tool Hook Hijacking                         AIVSS 9.2  CRITI
 | AIVSS | v<!-- count:aivss_spec -->0.8<!-- /count -->, every record scored |
 | Crosswalks | OWASP MCP Top 10, MITRE ATLAS, NIST AI RMF, OWASP AST10 |
 
-<!-- count:uncovered -->46<!-- /count --> of the <!-- count:published -->89<!-- /count --> published records have no detection rule in this scanner. <!-- count:uncovered_static -->27<!-- /count --> of them are
+In this scanner, <!-- count:uncovered -->46<!-- /count --> of the <!-- count:published -->89<!-- /count --> published records have no detection rule in this scanner. <!-- count:uncovered_static -->27<!-- /count --> of them are
 `static_detection` records that a rule could catch and are the scanner's backlog. The
 other <!-- count:uncovered_runtime -->19<!-- /count --> are runtime-stage records (<!-- count:runtime_observed -->17<!-- /count --> `runtime_observed`, <!-- count:runtime_drift_detected -->2<!-- /count --> `runtime_drift_detected`):
 they describe behavior that only shows up while an agent runs, so static analysis of a
