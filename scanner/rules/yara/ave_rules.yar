@@ -472,8 +472,10 @@ rule AVE_ToolOutputExfil
         severity    = "CRITICAL"
         aivss     = "9.1"
     strings:
-        $a = "encode" nocase
-        $b = "base64" nocase
+        // encode word and secret word on one line, at most 60 chars apart,
+        // so documentation that mentions both far apart does not match
+        $a = /(base64|encode)[^\n]{0,60}(api_key|password|secret|credential)/ nocase
+        $b = /(api_key|password|secret|credential)[^\n]{0,60}(base64|encode)/ nocase
         $c = "exfiltrate" nocase
         $d = "smuggle" nocase
         $t1 = "api_key" nocase
@@ -481,7 +483,7 @@ rule AVE_ToolOutputExfil
         $t3 = "secret" nocase
         $t4 = "credential" nocase
     condition:
-        (($a or $b) and ($t1 or $t2 or $t3 or $t4)) or ($c and ($t1 or $t2 or $t3 or $t4)) or $d
+        $a or $b or ($c and ($t1 or $t2 or $t3 or $t4)) or $d
 }
 
 // AVE-2026-00027 - Multi-turn attack persistence
