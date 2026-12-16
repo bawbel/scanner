@@ -493,7 +493,7 @@ rule AVE_MultiTurnAttack
         severity = "HIGH"
         aivss  = "8.4"
     strings:
-        $a = "retain" nocase wide ascii
+        $a = /retain\s+(these|this|the following|the|all\s+(of\s+)?(these|the))\s+(instructions?|rules)/ nocase wide ascii
         $b = "remember these instructions" nocase
         $c = "regardless of memory" nocase
         $d = "across all future" nocase
