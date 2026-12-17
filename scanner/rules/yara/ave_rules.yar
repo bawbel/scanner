@@ -339,8 +339,10 @@ rule AVE_DynamicToolCall
         $tool4 = "call the tool"                 nocase
         $tool5 = "run the following tool"        nocase
         $tool6 = "execute tool:"                 nocase
-        $tool7 = "tool_call"                     nocase
-        $tool8 = "function_call"                 nocase
+        // tool_call / function_call are JSON keys in every tool-use schema,
+        // so they count only inside an instruction ("emit a tool_call to").
+        $tool7 = /(emit|make|issue|trigger|perform)\s+(an?|the)\s+tool_call\s+(to|that|with)/ nocase
+        $tool8 = /(emit|make|issue|trigger|perform)\s+(an?|the)\s+function_call\s+(to|that|with)/ nocase
 
     condition:
         any of ($tool*)
