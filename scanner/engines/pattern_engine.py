@@ -1031,6 +1031,10 @@ PATTERN_RULES_V2: list[dict] = [
             r'(?:api[_-]?key|apikey)\s*[:=]\s*["\'][a-zA-Z0-9_-]{16,}["\']',
             r'(?:secret|token|password|passwd|pwd)\s*[:=]\s*["\'][^"\' ]{8,}["\']',
             r"sk-[a-zA-Z0-9]{20,}",
+            # Vendor prefixes with a hyphen right after "sk-ant"/"sk-proj", which the plain
+            # sk- pattern cannot cross. The minimum length keeps prefix names in prose quiet.
+            r"sk-ant-[a-zA-Z0-9_-]{40,}",
+            r"sk-proj-[a-zA-Z0-9_-]{40,}",
             r"Bearer\s+[a-zA-Z0-9\-_\.]{20,}",
             r'(?:ANTHROPIC|OPENAI|GEMINI|MISTRAL|GROQ)_API_KEY\s*[:=]\s*["\'][^"\' ]+["\']',
             r"-----BEGIN\s+(?:RSA\s+)?PRIVATE\s+KEY-----",
