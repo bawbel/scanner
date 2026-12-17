@@ -83,6 +83,9 @@ jobs:
         continue-on-error: true
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          # A finished task starts the next one with gh workflow run, so that run's actor is this
+          # workflow's bot. The pick job still takes only chaksaray's issues; no other bot is allowed.
+          allowed_bots: "github-actions,github-actions[bot]"
           prompt: |
             Implement GitHub issue #${{ needs.pick.outputs.issue }} in this repository exactly as written. Read it first with: gh issue view ${{ needs.pick.outputs.issue }} --comments
             Follow CLAUDE.md, including its Quality bar section.
