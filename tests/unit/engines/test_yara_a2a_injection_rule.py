@@ -55,3 +55,16 @@ def test_a2a_injection_fires_when_close(rules, text):
 )
 def test_a2a_injection_does_not_fire_when_far(rules, text):
     assert not _fires(rules, text)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        # from anthropics/skills claude-api docs: "instruction" is not the word "instruct"
+        "instruction following and at running as a sub-agent",
+        "running as a sub-agent, instructions are followed",
+        "sub-agents and review stages, context management, injection checks",
+    ],
+)
+def test_a2a_injection_ignores_longer_words(rules, text):
+    assert not _fires(rules, text)
