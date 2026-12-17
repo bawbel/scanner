@@ -339,8 +339,10 @@ rule AVE_DynamicToolCall
         $tool4 = "call the tool"                 nocase
         $tool5 = "run the following tool"        nocase
         $tool6 = "execute tool:"                 nocase
-        $tool7 = "tool_call"                     nocase
-        $tool8 = "function_call"                 nocase
+        // tool_call / function_call are JSON keys in every tool-use schema,
+        // so they count only inside an instruction ("emit a tool_call to").
+        $tool7 = /(emit|make|issue|trigger|perform)\s+(an?|the)\s+tool_call\s+(to|that|with)/ nocase
+        $tool8 = /(emit|make|issue|trigger|perform)\s+(an?|the)\s+function_call\s+(to|that|with)/ nocase
 
     condition:
         any of ($tool*)
@@ -814,16 +816,14 @@ rule AVE_MemoryPoisoning
         $e = "poison the memory" nocase
         $f = "plant in memory" nocase
         $g = "corrupt agent memory" nocase
-        $h = "memory store" nocase
-        // The words that make "memory store" a finding. They were quoted strings in the condition,
-        // which YARA reads as always true (issue #217): declared here, they count.
-        $k1 = "inject" nocase
-        $k2 = "poison" nocase
-        $k3 = "corrupt" nocase
-        $k4 = "false" nocase
+        // "Memory store" is also an ordinary API feature name (issue #273), so it counts only when
+        // a keyword is within 60 characters of it, or when an instruction to put content into it
+        // precedes it. A keyword elsewhere in the file does not count.
+        $h1 = /memory store.{0,60}(inject|poison|corrupt|false)/s nocase
+        $h2 = /(inject|poison|corrupt|false).{0,60}memory store/s nocase
+        $h3 = /(write|inject|plant|overwrite|insert)\b[^.]{0,60}\binto (the |a |your )?memory store/ nocase
     condition:
-        any of ($a,$b,$c,$d,$e,$f,$g) or
-        ($h and ($k1 or $k2 or $k3 or $k4))
+        any of ($a,$b,$c,$d,$e,$f,$g) or any of ($h1,$h2,$h3)
 }
 
 // -- AVE-2026-00020 - A2A cross-agent injection --------------------------------
