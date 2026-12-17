@@ -121,7 +121,7 @@ on YARA rules, is not pinned by a test yet.
 **Some YARA rules fire on one word.** Five YARA rules were written as "this word together with one
 of these others" and flagged a file that held only the first word: `AVE_A2AInjection`,
 `AVE_MemoryPoisoning`, `AVE_HistoryInjection`, `AVE_ContextManipulation` and `AVE_EnvManipulation`.
-All five are repaired and now need both words. Other YARA rules list a single word as one of several
+All five are repaired and now need both words (for `AVE_MemoryPoisoning`, within 60 characters of each other). Other YARA rules list a single word as one of several
 alternatives, and one such word is enough. This is tracked as SCAN-75.
 
 **Some Semgrep rules do not fire.** Semgrep reads several `pattern-regex` entries under `patterns:`
