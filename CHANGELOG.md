@@ -8,6 +8,7 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- `AVE_A2AInjection` (AVE-2026-00020) now needs the agent word (sub-agent, child/worker/downstream agent) and the keyword (inject, instruct, disregard, override) within 60 characters of each other, or an order such as "tell the sub-agent to ignore ...", instead of anywhere in the file (#275).
 - `AVE_MultiTurnAttack` (AVE-2026-00027) no longer fires on the single word "retain" (Apache licence text, "Retain the original file names"); it now needs "retain" followed by "these/this/the following/the/all (of) these/the" and "instruction(s)/rules", with any whitespace (including newlines) between the words (#266).
 - `BAWBEL_LLM_ENABLED=false` now stops the meta-analyzer (FP-4) as well as Stage 2: with the flag
   off, `litellm` is not imported and no LLM call is made. The meta-analyzer's prompt carries the

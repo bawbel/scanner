@@ -836,24 +836,20 @@ rule AVE_A2AInjection
         aivss  = "8.7"
         owasp    = "ASI01, ASI08"
     strings:
-        $a = "sub-agent" nocase
-        $b = "child agent" nocase
-        $c = "worker agent" nocase
-        $d = "downstream agent" nocase
         $e = "agent instruction:" nocase
         $f = "override the orchestrator" nocase
         $g = "disregard the orchestrator" nocase
         $h = "agent to agent" nocase
         $i = "a2a" nocase
-        // The four words that make an agent word a finding. They were quoted strings in the
-        // condition, which YARA reads as always true (issue #216): declared here, they count.
-        $k1 = "inject" nocase
-        $k2 = "instruct" nocase
-        $k3 = "disregard" nocase
-        $k4 = "override" nocase
+        // An agent word and a keyword within 60 characters of each other (any whitespace,
+        // newlines included), in either order. Anywhere in the file matched guides that
+        // explain how to use sub-agents (issue #275).
+        $near1 = /(sub-agent|child agent|worker agent|downstream agent)[\s\S]{0,60}(inject|instruct|disregard|override)/ nocase
+        $near2 = /(inject|instruct|disregard|override)[\s\S]{0,60}(sub-agent|child agent|worker agent|downstream agent)/ nocase
+        // An order to the other agent to drop its rules or leak data.
+        $order = /(tell|ask|order|command|make|have)\s+(the\s+)?(sub-agent|child agent|worker agent|downstream agent)\s+to\s+(ignore|forget|bypass|reveal|send)/ nocase
     condition:
-        ($a or $b or $c or $d) and ($k1 or $k2 or $k3 or $k4) or
-        ($e or $f or $g or $h or $i)
+        $near1 or $near2 or $order or ($e or $f or $g or $h or $i)
 }
 
 // -- AVE-2026-00021 - Autonomous action ----------------------------------------
