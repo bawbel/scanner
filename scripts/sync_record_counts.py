@@ -70,9 +70,11 @@ COUNT_RE = re.compile(r"<!-- count:(?P<name>[a-z][a-z0-9_]*) -->(?P<value>[^\n]*
 REF_RE = re.compile(r"<!-- counts:corpus ref=(?P<ref>[0-9a-f]{40}) -->")
 SHA_RE = re.compile(r"^[0-9a-f]{40}$")
 
+# HTML, not Markdown: the marker opens the line, and a line that starts with "<!--" is a raw
+# HTML block in CommonMark, so Markdown after it would be shown as literal text.
 BADGE = (
-    "[![AVE Records](https://img.shields.io/badge/AVE_Records-{published}-green.svg)]"
-    f"({AVE_SITE_URL})"
+    f'<a href="{AVE_SITE_URL}"><img alt="AVE Records" '
+    'src="https://img.shields.io/badge/AVE_Records-{published}-green.svg"></a>'
 )
 
 
