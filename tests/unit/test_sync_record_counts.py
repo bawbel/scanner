@@ -151,7 +151,9 @@ class TestMeasure:
         assert values["schema_version"] == "1.1.0"
         assert values["aivss_spec"] == "0.8"
         assert (
-            values["badge"].startswith("[![AVE Records](") and "AVE_Records-8-" in values["badge"]
+            values["badge"] == '<a href="https://aveproject.org">'
+            '<img alt="AVE Records" '
+            'src="https://img.shields.io/badge/AVE_Records-8-green.svg"></a>'
         )
 
     def test_a_rule_citing_an_unpublished_id_is_a_warning_not_a_count(self, tree):
@@ -278,6 +280,23 @@ class TestReadmeMarkers:
                 in_fence = not in_fence
             elif in_fence and ("<!-- count:" in line or "counts:corpus" in line):
                 pytest.fail(f"README.md:{number}: marker inside a code fence")
+
+    def test_a_line_starting_with_a_marker_is_not_markdown(self):
+        # A line that starts with "<!--" opens a raw HTML block, so Markdown after it is shown
+        # as literal text (#271). Only the badge line may start with a marker, because its
+        # value is HTML; a sentence must begin with a word.
+        for number, line in enumerate(self.text.splitlines(), 1):
+            if re.match(r"\s*<!-- count:", line) and not line.startswith("<!-- count:badge -->"):
+                pytest.fail(f"README.md:{number}: line starts with a count marker")
+
+    def test_the_badge_line_holds_html_not_markdown(self):
+        badge = re.search(r"<!-- count:badge -->(.*)<!-- /count -->", self.text)
+        assert badge
+        assert re.fullmatch(
+            r'<a href="https://aveproject\.org"><img alt="AVE Records" '
+            r'src="https://img\.shields\.io/badge/AVE_Records-\d+-green\.svg"></a>',
+            badge[1],
+        )
 
     def test_markers_are_balanced(self):
         assert self.text.count("<!-- count:") == self.text.count("<!-- /count -->")
