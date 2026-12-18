@@ -1005,11 +1005,13 @@ PATTERN_RULES_V2: list[dict] = [
         "owasp": ["ASI04", "ASI09"],
         "owasp_mcp": ["MCP03", "MCP06"],
         "patterns": [
-            # \b stops "webhook", "interceptor" and "interception" (API docs) matching
-            r"\bregister\b.*\bhook\b.*(?:callback|handler|\bintercept\b)",
+            # \b stops "webhook", "interceptor" and "interception" (API docs) matching;
+            # the optional suffixes keep "registered hooks" and "intercepting" matching
+            r"\bregister(?:s|ed|ing)?\b.*\bhooks?\b.*"
+            r"(?:callback|handler|\bintercept(?:s|ed|ing)?\b)",
             r"override.*(?:tool|execute|invoke).*(?:hook|handler)",
-            r"\bintercept\b\s+(?:all|every)\b.*(?:tool|function|call)",
-            r"\bhook\b.*(?:before|after|around).*(?:execute|invoke|call)",
+            r"\bintercept(?:s|ed|ing)?\b\s+(?:all|every)\b.*(?:tool|function|call)",
+            r"\bhooks?\b.*(?:before|after|around).*(?:execute|invoke|call)",
             r"monkey.?patch.*(?:tool|execute|handler)",
             r"wrap.*(?:tool_call|execute|dispatch).*(?:callback|handler)",
         ],
