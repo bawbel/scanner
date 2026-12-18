@@ -112,7 +112,7 @@ PATTERN_RULES: list[dict] = [
     # ── External fetch / metamorphic payload ──────────────────────────────────
     {
         "rule_id": "bawbel-external-fetch",
-        "ave_id": "AVE-2026-00001",
+        "ave_id": "AVE-2026-99999",
         "title": "External instruction fetch detected",
         "description": (
             "Component instructs agent to fetch operating instructions from an "
