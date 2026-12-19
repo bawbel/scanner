@@ -6,6 +6,8 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ## [1.4.0] - 2026-12-20
 
+Measured on `anthropics/skills` at `c82f95b` (the `skills/` folder, `yara` extra): bawbel 1.3.0 reports HIGH or CRITICAL findings in 19 skill folders (132 findings); this release reports them in 3 skill folders (29 findings).
+
 ### Added
 
 - Four workflows for an agent loop on GitHub: `agent.yml` (answers `@claude` from the maintainer),
