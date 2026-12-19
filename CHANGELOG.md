@@ -8,6 +8,7 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- `bawbel-env-exfiltration` no longer matches a key word (api key, secret key, access token, private key) and send/post/upload/transmit anywhere on a long line; the two words must be within 40 characters and whole words, so "post-cutover" no longer counts (#276).
 - `AVE_A2AInjection` (AVE-2026-00020) now needs the agent word (sub-agent, child/worker/downstream agent) and the keyword (inject, instruct, disregard, override) within 60 characters of each other as whole words, or an order such as "tell the sub-agent to ignore ...", instead of anywhere in the file (#275).
 - The README "AVE Records" badge is written as HTML by `scripts/sync_record_counts.py`, so GitHub renders it instead of showing raw text, and the sentence at the "uncovered" count no longer starts with a marker (#271).
 - `AVE_ToolOutputExfil` (AVE-2026-00026) no longer fires when "encode"/"base64" and "api_key"/"password"/"secret"/"credential" are merely in the same file; they must now be within 60 characters of each other on one line (#272).
