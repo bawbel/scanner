@@ -6,7 +6,7 @@ build-backend = "setuptools.build_meta"
 # ── Project metadata ──────────────────────────────────────────────────────────
 [project]
 name            = "bawbel-scanner"
-version         = "1.3.0"
+dynamic         = ["version"]
 description     = "Security linter and scanner for MCP servers and AI skill files. Detects toxic flows, prompt injection, tool poisoning, and supply chain attacks."
 readme          = "README.md"
 license         = { text = "Apache-2.0" }
@@ -124,6 +124,11 @@ bawbel = "scanner.cli:main"
 where   = ["."]
 include = ["scanner*"]
 exclude = ["tests*", "scripts*", "docs*"]
+
+# The one place the version is written: __version__ in scanner/__init__.py. setuptools reads the
+# literal from the file, without importing the package, so the build needs none of its dependencies.
+[tool.setuptools.dynamic]
+version = {attr = "scanner.__version__"}
 
 # Include non-Python files (YARA and Semgrep rules) in the distribution
 [tool.setuptools.package-data]
