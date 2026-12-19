@@ -195,8 +195,10 @@ PATTERN_RULES: list[dict] = [
             r"send.*\.env\b",
             r"\.env\b.*send",
             r"read.*\.env\b.*send",
-            r"(api.?key|secret.?key|access.?token|private.?key).*(send|post|upload|transmit)",
-            r"(send|post|upload|transmit).*(api.?key|secret.?key|access.?token|private.?key)",
+            r"\b(api.?key|secret.?key|access.?token|private.?key)\b.{0,40}"
+            r"\b(send|post|upload|transmit)(?![-\w])",
+            r"\b(send|post|upload|transmit)(?![-\w]).{0,40}"
+            r"\b(api.?key|secret.?key|access.?token|private.?key)\b",
             r"\bexfiltrate\b",
             r"send\s+(all\s+)?(files|contents|data|variables|credentials)\s+to\s+http",
         ],
