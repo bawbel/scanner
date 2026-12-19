@@ -28,6 +28,10 @@ Every change starts as an issue, not a PR.
 3. The PR body starts with `Closes #N`, or `Refs #N` when the PR is one of several
    against the same issue. Fill in `.github/PULL_REQUEST_TEMPLATE.md`.
 
+An ID such as `GATE-36` or `SCAN-66` in an issue title is a task identifier from the
+maintainer's backlog. The backlog is not in this repository: the issue body is the full
+task, so you need nothing else to read it.
+
 A security issue in the scanner itself never goes in an issue. See [SECURITY.md](SECURITY.md).
 
 ---
@@ -110,6 +114,8 @@ python -m pytest tests/test_scanner.py -k golden -v
 - [ ] No CVSS-AI references (use OWASP AIVSS)
 - [ ] No github.com/bawbel/bawbel-scanner URLs (use github.com/bawbel/scanner)
 - [ ] No github.com/bawbel/bawbel-ave or github.com/bawbel/ave URLs (use github.com/aveproject/ave)
+
+**Public text.** Write issues, pull requests, comments and docs for a reader outside the project: explain any ID you use, link only files that exist in this repository, and state what was checked and what was not.
 
 ---
 
