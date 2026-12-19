@@ -9,6 +9,9 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 ### Fixed
 
 - `bawbel-hook-hijack` (AVE-2026-00046) no longer fires on API-doc words: "webhook", "interceptor", "interception" and a bare "intercept" no longer count; the rule needs the whole word "hook"/"hooks", "register" and "intercept" (with -s/-ed/-ing endings), and "intercept" followed by "all/every" (#285).
+- `bawbel-hardcoded-credential` (AVE-2026-00047) now finds Anthropic `sk-ant-api03-` keys and OpenAI `sk-proj-` keys (40 or more key characters after the prefix); the hyphen after `sk-ant`/`sk-proj` hid them from the old `sk-` pattern (#278).
+- `bawbel-env-exfiltration` no longer matches a key word (api key, secret key, access token, private key) and send/post/upload/transmit anywhere on a long line; the two words must be within 40 characters and whole words, so "post-cutover" no longer counts (#276).
+- `AVE_A2AInjection` (AVE-2026-00020) now needs the agent word (sub-agent, child/worker/downstream agent) and the keyword (inject, instruct, disregard, override) within 60 characters of each other as whole words, or an order such as "tell the sub-agent to ignore ...", instead of anywhere in the file (#275).
 - The README "AVE Records" badge is written as HTML by `scripts/sync_record_counts.py`, so GitHub renders it instead of showing raw text, and the sentence at the "uncovered" count no longer starts with a marker (#271).
 - `AVE_ToolOutputExfil` (AVE-2026-00026) no longer fires when "encode"/"base64" and "api_key"/"password"/"secret"/"credential" are merely in the same file; they must now be within 60 characters of each other on one line (#272).
 - `AVE_DynamicToolCall` (AVE-2026-00011) no longer fires on the JSON key `tool_call`/`function_call` (`"tool_calls": 15`, `"finish_reason": "function_call"`); the two words now count only inside an instruction such as "emit a tool_call to" (#274).

@@ -1,11 +1,12 @@
 # Bawbel Scanner — CLAUDE.md
 
-> **Read first:** `PROJECT_CONTEXT.md` — business, product, and founder context.
+> **Read first:** `PROJECT_CONTEXT.example.md`, the tracked template for business, product, and founder context.
 > **Then read:** this file — code conventions and hard rules.
-> **Then read:** `.claude/<topic>.md` — detailed guidance for specific tasks.
+> **Then read:** `.claude/<topic>.md`, detailed guidance for specific tasks (maintainer-only, optional; not in the repository).
 >
 > When working on any task, also check `.claude/skills/` for reusable
 > task-specific instructions (security review, adding rules, writing tests, etc.)
+> (maintainer-only, optional; not in the repository).
 >
 > `.claude/` is gitignored (`.gitignore`), so the `.claude/` files named in this document
 > are local to the maintainer and are not in the repository.
@@ -152,6 +153,10 @@ NEVER write a helper function inline         → add to utils.py if used >1 time
 NEVER catch Exception without logging        → log error_type at minimum
 NEVER use bare except:                       → always name the exception type
 ```
+
+### Public text
+
+Write issues, pull requests, comments and docs for a reader outside the project: explain any ID you use, link only files that exist in this repository, and state what was checked and what was not.
 
 ---
 
