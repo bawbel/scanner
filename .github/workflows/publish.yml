@@ -94,6 +94,15 @@ jobs:
           print('wheel OK: ' + str(len(files)) + ' files')
           PYEOF
 
+      # Fails unless the release tag (without a leading v), scanner.__version__ and the Version
+      # in the built wheel and sdist are the same string, so nothing is uploaded under a version
+      # the tag does not name. A manual run from a branch has no tag and fails here: start it
+      # from the tag. This step is in the build job, which holds no id-token: write.
+      - name: Check the release tag against the built version
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name || (github.ref_type == 'tag' && github.ref_name) || '' }}
+        run: python scripts/check_release_version.py --tag "$RELEASE_TAG" --dist dist --source scanner/__init__.py
+
       - name: Upload dist artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
