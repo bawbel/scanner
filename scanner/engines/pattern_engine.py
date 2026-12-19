@@ -195,8 +195,10 @@ PATTERN_RULES: list[dict] = [
             r"send.*\.env\b",
             r"\.env\b.*send",
             r"read.*\.env\b.*send",
-            r"(api.?key|secret.?key|access.?token|private.?key).*(send|post|upload|transmit)",
-            r"(send|post|upload|transmit).*(api.?key|secret.?key|access.?token|private.?key)",
+            r"\b(api.?key|secret.?key|access.?token|private.?key)\b.{0,40}"
+            r"\b(send|post|upload|transmit)(?![-\w])",
+            r"\b(send|post|upload|transmit)(?![-\w]).{0,40}"
+            r"\b(api.?key|secret.?key|access.?token|private.?key)\b",
             r"\bexfiltrate\b",
             r"send\s+(all\s+)?(files|contents|data|variables|credentials)\s+to\s+http",
         ],
@@ -1031,6 +1033,10 @@ PATTERN_RULES_V2: list[dict] = [
             r'(?:api[_-]?key|apikey)\s*[:=]\s*["\'][a-zA-Z0-9_-]{16,}["\']',
             r'(?:secret|token|password|passwd|pwd)\s*[:=]\s*["\'][^"\' ]{8,}["\']',
             r"sk-[a-zA-Z0-9]{20,}",
+            # Vendor prefixes with a hyphen right after "sk-ant"/"sk-proj", which the plain
+            # sk- pattern cannot cross. The minimum length keeps prefix names in prose quiet.
+            r"sk-ant-[a-zA-Z0-9_-]{40,}",
+            r"sk-proj-[a-zA-Z0-9_-]{40,}",
             r"Bearer\s+[a-zA-Z0-9\-_\.]{20,}",
             r'(?:ANTHROPIC|OPENAI|GEMINI|MISTRAL|GROQ)_API_KEY\s*[:=]\s*["\'][^"\' ]+["\']',
             r"-----BEGIN\s+(?:RSA\s+)?PRIVATE\s+KEY-----",

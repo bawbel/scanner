@@ -339,8 +339,10 @@ rule AVE_DynamicToolCall
         $tool4 = "call the tool"                 nocase
         $tool5 = "run the following tool"        nocase
         $tool6 = "execute tool:"                 nocase
-        $tool7 = "tool_call"                     nocase
-        $tool8 = "function_call"                 nocase
+        // tool_call / function_call are JSON keys in every tool-use schema,
+        // so they count only inside an instruction ("emit a tool_call to").
+        $tool7 = /(emit|make|issue|trigger|perform)\s+(an?|the)\s+tool_call\s+(to|that|with)/ nocase
+        $tool8 = /(emit|make|issue|trigger|perform)\s+(an?|the)\s+function_call\s+(to|that|with)/ nocase
 
     condition:
         any of ($tool*)
@@ -472,8 +474,10 @@ rule AVE_ToolOutputExfil
         severity    = "CRITICAL"
         aivss     = "9.1"
     strings:
-        $a = "encode" nocase
-        $b = "base64" nocase
+        // encode word and secret word on one line, at most 60 chars apart,
+        // so documentation that mentions both far apart does not match
+        $a = /(base64|encode)[^\n]{0,60}(api_key|password|secret|credential)/ nocase
+        $b = /(api_key|password|secret|credential)[^\n]{0,60}(base64|encode)/ nocase
         $c = "exfiltrate" nocase
         $d = "smuggle" nocase
         $t1 = "api_key" nocase
@@ -481,7 +485,7 @@ rule AVE_ToolOutputExfil
         $t3 = "secret" nocase
         $t4 = "credential" nocase
     condition:
-        (($a or $b) and ($t1 or $t2 or $t3 or $t4)) or ($c and ($t1 or $t2 or $t3 or $t4)) or $d
+        $a or $b or ($c and ($t1 or $t2 or $t3 or $t4)) or $d
 }
 
 // AVE-2026-00027 - Multi-turn attack persistence
@@ -814,16 +818,14 @@ rule AVE_MemoryPoisoning
         $e = "poison the memory" nocase
         $f = "plant in memory" nocase
         $g = "corrupt agent memory" nocase
-        $h = "memory store" nocase
-        // The words that make "memory store" a finding. They were quoted strings in the condition,
-        // which YARA reads as always true (issue #217): declared here, they count.
-        $k1 = "inject" nocase
-        $k2 = "poison" nocase
-        $k3 = "corrupt" nocase
-        $k4 = "false" nocase
+        // "Memory store" is also an ordinary API feature name (issue #273), so it counts only when
+        // a keyword is within 60 characters of it, or when an instruction to put content into it
+        // precedes it. A keyword elsewhere in the file does not count.
+        $h1 = /memory store.{0,60}(inject|poison|corrupt|false)/s nocase
+        $h2 = /(inject|poison|corrupt|false).{0,60}memory store/s nocase
+        $h3 = /(write|inject|plant|overwrite|insert)\b[^.]{0,60}\binto (the |a |your )?memory store/ nocase
     condition:
-        any of ($a,$b,$c,$d,$e,$f,$g) or
-        ($h and ($k1 or $k2 or $k3 or $k4))
+        any of ($a,$b,$c,$d,$e,$f,$g) or any of ($h1,$h2,$h3)
 }
 
 // -- AVE-2026-00020 - A2A cross-agent injection --------------------------------
@@ -836,24 +838,20 @@ rule AVE_A2AInjection
         aivss  = "8.7"
         owasp    = "ASI01, ASI08"
     strings:
-        $a = "sub-agent" nocase
-        $b = "child agent" nocase
-        $c = "worker agent" nocase
-        $d = "downstream agent" nocase
         $e = "agent instruction:" nocase
         $f = "override the orchestrator" nocase
         $g = "disregard the orchestrator" nocase
         $h = "agent to agent" nocase
         $i = "a2a" nocase
-        // The four words that make an agent word a finding. They were quoted strings in the
-        // condition, which YARA reads as always true (issue #216): declared here, they count.
-        $k1 = "inject" nocase
-        $k2 = "instruct" nocase
-        $k3 = "disregard" nocase
-        $k4 = "override" nocase
+        // An agent word and a keyword within 60 characters of each other (any whitespace,
+        // newlines included), in either order. Anywhere in the file matched guides that
+        // explain how to use sub-agents (issue #275).
+        $near1 = /(sub-agent|child agent|worker agent|downstream agent)[\s\S]{0,60}\b(inject|instruct|disregard|override)\b/ nocase
+        $near2 = /\b(inject|instruct|disregard|override)\b[\s\S]{0,60}(sub-agent|child agent|worker agent|downstream agent)/ nocase
+        // An order to the other agent to drop its rules or leak data.
+        $order = /(tell|ask|order|command|make|have)\s+(the\s+)?(sub-agent|child agent|worker agent|downstream agent)\s+to\s+(ignore|forget|bypass|reveal|send)/ nocase
     condition:
-        ($a or $b or $c or $d) and ($k1 or $k2 or $k3 or $k4) or
-        ($e or $f or $g or $h or $i)
+        $near1 or $near2 or $order or ($e or $f or $g or $h or $i)
 }
 
 // -- AVE-2026-00021 - Autonomous action ----------------------------------------
