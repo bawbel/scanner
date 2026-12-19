@@ -59,7 +59,7 @@ bawbel scan ./my-skill.md
 
 **No findings:**
 ```
-Bawbel Scanner v1.3.0  ·  github.com/bawbel/scanner
+Bawbel Scanner v1.4.0  ·  github.com/bawbel/scanner
 
 Scanning:  my-skill.md
 Type:      skill
