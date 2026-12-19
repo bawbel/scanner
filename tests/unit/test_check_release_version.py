@@ -15,7 +15,7 @@ Run: pytest tests/unit/test_check_release_version.py -q
 import ast
 import importlib.util
 import re
-import subprocess  # nosec B404 - runs the script under test in a child process
+import subprocess  # nosec B404  # noqa: S404 - runs the script under test in a child process
 import sys
 import tarfile
 import zipfile
@@ -42,7 +42,9 @@ def script():
 def make_source(root: Path, version: str = "1.4.0") -> Path:
     path = root / "scanner" / "__init__.py"
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(f'"""Docs."""\n\n__version__ = "{version}"\n__author__ = "x"\n', encoding="utf-8")
+    path.write_text(
+        f'"""Docs."""\n\n__version__ = "{version}"\n__author__ = "x"\n', encoding="utf-8"
+    )
     return path
 
 
@@ -64,7 +66,9 @@ def make_sdist(dist: Path, version: str = "1.4.0") -> Path:
     path = dist / f"bawbel_scanner-{version}.tar.gz"
     dist.mkdir(parents=True, exist_ok=True)
     info = dist / "PKG-INFO.tmp"
-    info.write_text(f"Metadata-Version: 2.1\nName: bawbel-scanner\nVersion: {version}\n", encoding="utf-8")
+    info.write_text(
+        f"Metadata-Version: 2.1\nName: bawbel-scanner\nVersion: {version}\n", encoding="utf-8"
+    )
     with tarfile.open(path, "w:gz") as archive:
         archive.add(info, arcname=f"bawbel_scanner-{version}/PKG-INFO")
     info.unlink()
@@ -121,7 +125,9 @@ def test_no_tag_fails(script, tree, capsys):
     assert "no release tag" in out.lower()
 
 
-def test_a_wheel_whose_metadata_disagrees_fails_even_when_its_file_name_agrees(script, tmp_path, capsys):
+def test_a_wheel_whose_metadata_disagrees_fails_even_when_its_file_name_agrees(
+    script, tmp_path, capsys
+):
     source = make_source(tmp_path, "1.4.0")
     dist = tmp_path / "dist"
     make_wheel(dist, file_version="1.4.0", metadata_version="1.3.0")
@@ -185,9 +191,22 @@ def test_the_repository_source_version_is_read_without_importing_the_package(scr
 
 def test_it_runs_as_a_script_and_reports_through_its_exit_status(tree):
     tmp_path, source, dist = tree
-    base = [sys.executable, "-I", str(SCRIPT), "--source", str(source), "--dist", str(dist), "--tag"]
-    good = subprocess.run(base + ["v1.4.0"], capture_output=True, text=True)  # nosec B603
-    bad = subprocess.run(base + ["v1.3.0"], capture_output=True, text=True)  # nosec B603
+    base = [
+        sys.executable,
+        "-I",
+        str(SCRIPT),
+        "--source",
+        str(source),
+        "--dist",
+        str(dist),
+        "--tag",
+    ]
+    good = subprocess.run(  # nosec B603  # noqa: S603
+        base + ["v1.4.0"], capture_output=True, text=True
+    )
+    bad = subprocess.run(  # nosec B603  # noqa: S603
+        base + ["v1.3.0"], capture_output=True, text=True
+    )
     assert good.returncode == 0, good.stdout + good.stderr
     assert bad.returncode == 1, bad.stdout + bad.stderr
 
@@ -228,13 +247,16 @@ def test_the_build_job_runs_the_check_after_the_build_and_before_the_upload(work
 
 
 def test_no_job_that_holds_id_token_write_runs_the_check(workflow):
-    holders = {name: text for name, text in jobs(workflow).items() if "id-token: write" in text}
+    permission = re.compile(r"(?m)^\s*id-token:\s*write\s*$")
+    holders = {name: text for name, text in jobs(workflow).items() if permission.search(text)}
     assert len(holders) >= 2, "expected the two publish jobs to hold id-token: write"
     for name, text in holders.items():
         assert "check_release_version" not in text, name
 
 
-def test_the_tag_reaches_the_script_through_the_environment_and_not_through_the_command_line(workflow):
+def test_the_tag_reaches_the_script_through_the_environment_and_not_through_the_command_line(
+    workflow,
+):
     build = jobs(workflow)["build"]
     assert re.search(r"(?m)^\s+RELEASE_TAG: \$\{\{ .*github\.event\.release\.tag_name", build)
     command = [line for line in build.splitlines() if "check_release_version.py" in line]
