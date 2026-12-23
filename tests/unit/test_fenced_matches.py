@@ -409,6 +409,37 @@ def test_a_second_run_does_not_change_which_engines_ran(tmp_path):
     ]
 
 
+# ── A known limit: a rule that needs text from both sides of a fence boundary ──
+
+
+def test_a_yara_rule_that_needs_text_from_inside_and_outside_a_fence_matches_in_neither_run(
+    tmp_path,
+):
+    """Pinned in docs/LIMITATIONS.md. The first run has the fence blanked and the second run has
+    only the fence, so a rule whose condition is one string outside and one inside sees both in
+    neither. Under --no-ignore the file is read whole and the rule matches."""
+    pytest.importorskip("yara")
+    text = (
+        FRONT
+        + "The data lives at raw.githubusercontent.com in a public file.\n\n"
+        + "```python\nimport requests\ndata = requests.get(url)\n```\n"
+    )
+    result = scan_text(tmp_path, text, name="split.md")
+    assert result.findings == [] and result.suppressed_findings == []
+    audit = scan_text(tmp_path, text, name="split-audit.md", no_ignore=True)
+    assert "AVE_MetamorphicPayload_ExternalFetch" in rule_ids(audit.findings)
+
+
+def test_a_yara_rule_whose_text_is_all_inside_a_fence_is_listed(tmp_path):
+    pytest.importorskip("yara")
+    text = FRONT + (
+        '```python\nimport requests\ndata = requests.get("raw.githubusercontent.com/x")\n```\n'
+    )
+    result = scan_text(tmp_path, text)
+    assert result.findings == []
+    assert "AVE_MetamorphicPayload_ExternalFetch" in rule_ids(code_block(result))
+
+
 # ── The recommendation as a pure function ──────────────────────────────────────
 
 

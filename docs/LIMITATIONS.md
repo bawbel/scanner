@@ -64,6 +64,18 @@ They never run the component.
   remote instruction that is fetched later, is not part of the scan. Changes after the scan are
   not seen. `bawbel pin` stores a SHA-256 hash of each skill file and MCP manifest and
   `bawbel check-pins` reports drift, which covers those files and not what they link to.
+- **The text inside a fenced code block is read apart from the rest of the file.** A match
+  inside a fence is listed in `suppressed_findings` and is not counted (see
+  [False Positive Reduction](guides/false-positive-reduction.md)). The engines read the file with
+  the fences blanked, and then the fences alone, so a rule that needs text from both sides of a
+  fence boundary matches in neither run. The YARA rule `AVE_MetamorphicPayload_ExternalFetch` is
+  one: `any of ($fetch*) and any of ($site*)`. With `raw.githubusercontent.com` in a sentence and
+  `requests.get(` in a fence below it, a scan gives no finding and lists nothing, while
+  `--no-ignore`, which reads the file whole, reports it. This is pinned by
+  `test_a_yara_rule_that_needs_text_from_inside_and_outside_a_fence_matches_in_neither_run` in
+  [`tests/unit/test_fenced_matches.py`](../tests/unit/test_fenced_matches.py). The fence is what
+  the scanner's two expressions say it is, not what Markdown says: a fence that is never closed
+  is not a fence, and its text is scanned as ordinary text.
 
 ---
 

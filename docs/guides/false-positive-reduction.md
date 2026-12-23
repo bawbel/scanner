@@ -54,6 +54,9 @@ largest source of false findings. The blanked text is not thrown away:
   there is a normal finding.
 - The LLM engine already receives the text inside fences, so the second run is Pattern, YARA
   and Semgrep only. A file with no fence, or with only blank lines in its fences, is read once.
+- A rule that needs text from both sides of a fence boundary, such as a YARA rule that wants one
+  string outside a fence and another inside it, matches in neither run. Under `--no-ignore`
+  the file is read whole and it matches. [LIMITATIONS](../LIMITATIONS.md) has an example.
 - Under `--no-ignore` the fences are not blanked: a fenced match is an ordinary finding.
   With `--fail-on-severity` that can exit `2` for a file that exits `0` without the flag.
 

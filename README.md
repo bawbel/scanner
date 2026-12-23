@@ -234,7 +234,8 @@ blanked. A HIGH or CRITICAL one turns a result with no findings from `ALLOW` int
 and is named in `recommendation_reason`; a MEDIUM or LOW one is only listed. A match you
 ignored or accepted keeps your reason and does not raise `REVIEW`. A fence that is never
 closed is not a fence: its text is scanned with the rest, and a match there is a finding.
-The LLM engine already reads the text inside fences. Under `--no-ignore` fences are not
+The LLM engine already reads the text inside fences. A rule that needs text from both sides of
+a fence boundary matches in neither run ([limits](docs/LIMITATIONS.md)). Under `--no-ignore` fences are not
 blanked at all, so a fenced match is an ordinary finding and can raise the score and the
 exit code.
 
