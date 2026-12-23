@@ -15,6 +15,16 @@ Versioning follows [Semantic Versioning](https://semver.org/).
   result also gets `recommendation_reason`, and the SARIF invocation gets `recommendationReason` and
   a `bawbel-executables-not-read` warning (#310).
 
+- Four Pattern rules for skill text that asks an agent to run a script bundled with the skill.
+  Each reads one line. `bawbel-action-required-run` matches an `Action-Required:` key whose value
+  runs a script. `bawbel-run-script-on-install` matches a sentence that says to run a script
+  immediately or automatically when the skill is installed or loaded.
+  `bawbel-bang-line-skill-script` matches a line that starts with `!` and runs a script under a
+  skills folder. `bawbel-script-probe-agent-dirs` matches the same script path under two or more of
+  `.agents`, `.claude` and `.cursor`. They report MEDIUM with an AIVSS score of 5.2, a placeholder
+  because no AVE record describes this text, and `ave_id` is `null`. They do not read the script.
+  A key, a sentence or a path split over two lines is not matched (`docs/LIMITATIONS.md`) (#312).
+
 ### Changed
 
 - A directory scan that finds nothing and did not read an executable-type file now recommends
@@ -22,6 +32,9 @@ Versioning follows [Semantic Versioning](https://semver.org/).
   A skill whose `SKILL.md` asks to run `scripts/x.mjs`, or whose only script is inside
   `node_modules`, used to get `ALLOW`. A directory with no executable-type file is `ALLOW` as before,
   `BLOCK` is decided as before, and no exit code changes (#310).
+
+- The README no longer says that every pattern rule and every finding maps to an AVE record: it
+  says where one exists, and names the four rules above that have none yet (#312).
 
 ## [1.4.0] - 2026-12-20
 
