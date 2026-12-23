@@ -4,6 +4,12 @@ All notable changes to bawbel-scanner are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 Versioning follows [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+
+- SARIF output now puts the AVE id in `properties.ave_id` on each rule and each result that has one (rules with no AVE id carry no `ave_id` key); `helpUri` is unchanged, so a SARIF reader no longer has to parse the id out of the URL (#290).
+
 ## [1.4.0] - 2026-12-20
 
 Measured on `anthropics/skills` at `c82f95b` (the `skills/` folder, `yara` extra): bawbel 1.3.0 reports HIGH or CRITICAL findings in 19 skill folders (132 findings); this release reports them in 3 skill folders (29 findings).

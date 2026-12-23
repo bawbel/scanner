@@ -124,6 +124,15 @@ def _sarif_invocation(results: list[ScanResult]) -> dict:
     }
 
 
+def _ave_id_property(f) -> dict:
+    """{"ave_id": id} when the finding has one, else {}.
+
+    Why: a SARIF reader cannot see an AVE id that only appears inside helpUri.
+    The key is left out, not null, so a rule with no AVE id carries no ave_id.
+    """
+    return {"ave_id": f.ave_id} if f.ave_id else {}
+
+
 def print_sarif(results: list[ScanResult]) -> None:
     """Print results as SARIF 2.1.0 (for GitHub Security tab integration)."""
     rules: list[dict] = []
@@ -145,6 +154,7 @@ def print_sarif(results: list[ScanResult]) -> None:
                             "tags": f.owasp,
                             "precision": "high",
                             "problem.severity": sev_value(f.severity).lower(),
+                            **_ave_id_property(f),
                         },
                     }
                 )
@@ -173,6 +183,7 @@ def print_sarif(results: list[ScanResult]) -> None:
                         "owasp_mcp": f.owasp_mcp or get_owasp_mcp(f.ave_id),
                         "piranha_url": f.piranha_url,
                         "ave_url": f.ave_url,
+                        **_ave_id_property(f),
                     },
                 }
             )
