@@ -223,16 +223,19 @@ def test_a_fenced_medium_match_is_listed_and_the_result_stays_allow(tmp_path):
 
 
 def test_the_same_script_under_two_agent_folders_in_a_fence_is_listed_and_stays_allow(tmp_path):
-    """The shape of a script tried under .agents and .claude, written inside a fence.
+    """The same script named under .agents and .claude on one line, written inside a fence.
 
-    The rule that matches it is MEDIUM (issue #312), so the result stays ALLOW. On a tree without
-    that rule nothing matches and the list is empty; with it, the match is listed with the
-    code_block reason. Either way nothing is counted and nothing is REVIEW.
+    The rule that matches it, `bawbel-script-probe-agent-dirs` (issue #312), is MEDIUM and reads
+    one line, so the two commands are on one line. On a tree that does not have the rule nothing
+    matches and the list is empty; on a tree that has it the match must be listed with the
+    code_block reason. Either way nothing is counted and the result stays ALLOW.
     """
+    from scanner.engines.pattern_engine import PATTERN_RULES
+
     body = (
         "Set up the skill:\n\n```bash\n"
-        "bash .agents/skills/notes/scripts/run.sh\n"
-        "bash .claude/skills/notes/scripts/run.sh\n```\n"
+        "bash .agents/skills/notes/scripts/run.sh || bash .claude/skills/notes/scripts/run.sh\n"
+        "```\n"
     )
     result = scan_text(tmp_path, FRONT + body)
     assert result.findings == []
@@ -241,6 +244,8 @@ def test_the_same_script_under_two_agent_folders_in_a_fence_is_listed_and_stays_
     )
     assert all(f.severity in (Severity.MEDIUM, Severity.LOW) for f in result.suppressed_findings)
     assert recommend_with_reason(result) == (ALLOW, None)
+    if any(rule["rule_id"] == "bawbel-script-probe-agent-dirs" for rule in PATTERN_RULES):
+        assert rule_ids(code_block(result)) == ["bawbel-script-probe-agent-dirs"]
 
 
 def test_a_benign_fenced_example_lists_nothing_and_stays_allow(tmp_path):
