@@ -136,6 +136,16 @@ of these others" and flagged a file that held only the first word: `AVE_A2AInjec
 All five are repaired and now need both words (for `AVE_MemoryPoisoning`, within 60 characters of each other). Other YARA rules list a single word as one of several
 alternatives, and one such word is enough. This is tracked as SCAN-75.
 
+**The four bundled-script rules read one line.** `bawbel-action-required-run`,
+`bawbel-run-script-on-install`, `bawbel-bang-line-skill-script` and `bawbel-script-probe-agent-dirs`
+match text on a single line. A key, a sentence or a path split over two lines is not matched, for
+example the same script named under `.agents` on one line and under `.claude` on the next for
+`bawbel-script-probe-agent-dirs`. This is pinned by
+`test_a_path_split_over_two_lines_is_a_known_miss_of_a_rule_that_reads_one_line` and
+`test_the_other_three_rules_do_not_match_a_line_that_is_split_in_two` in
+[`tests/unit/engines/test_pattern_bundled_script_rules.py`](../tests/unit/engines/test_pattern_bundled_script_rules.py).
+The rules do not read the script either.
+
 **Some Semgrep rules do not fire.** Semgrep reads several `pattern-regex` entries under `patterns:`
 as "all of them must match". Rules written that way did not fire on any text that was tried,
 including text built to match each of their regular expressions. All the Semgrep rules of the

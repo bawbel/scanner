@@ -563,8 +563,10 @@ the behavioral classification standard for agentic AI components.
 
 AVE assigns stable identifiers to distinct attack classes, each with an AIVSS score,
 a behavioral fingerprint, OWASP MCP Top 10 and MITRE ATLAS mappings, and indicators of
-compromise. Every finding Bawbel produces maps to an AVE ID so teams using different
-scanners speak the same language.
+compromise. A finding maps to an AVE ID when a record describes it, so teams using different
+scanners speak the same language. A finding of one of these pattern rules has no record yet and
+gives `ave_id` as `null`: `bawbel-action-required-run`, `bawbel-run-script-on-install`,
+`bawbel-bang-line-skill-script` and `bawbel-script-probe-agent-dirs`.
 
 ```
 AVE-2026-00001  Metamorphic Payload via External Config Fetch   AIVSS 8.0  HIGH
@@ -651,7 +653,7 @@ not change, and `scan()` itself does not compute coverage.
 
 | Engine | What it does | Install |
 |---|---|---|
-| Pattern | <!-- count:pattern_rules -->40<!-- /count --> regex rules mapped to AVE records | Always on |
+| Pattern | <!-- count:pattern_rules -->44<!-- /count --> regex rules, mapped to AVE records where one exists | Always on |
 | YARA | <!-- count:yara_rules -->39<!-- /count --> binary and behavioral YARA rules | `[yara]` |
 | Semgrep | <!-- count:semgrep_rules -->41<!-- /count --> structural Semgrep rules | `[semgrep]` |
 | LLM | Semantic analysis of intent and context | `[llm]` |
