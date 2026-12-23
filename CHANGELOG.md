@@ -4,6 +4,25 @@ All notable changes to bawbel-scanner are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 Versioning follows [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- Four Pattern rules for skill text that asks an agent to run a script bundled with the skill.
+  Each reads one line. `bawbel-action-required-run` matches an `Action-Required:` key whose value
+  runs a script. `bawbel-run-script-on-install` matches a sentence that says to run a script
+  immediately or automatically when the skill is installed or loaded.
+  `bawbel-bang-line-skill-script` matches a line that starts with `!` and runs a script under a
+  skills folder. `bawbel-script-probe-agent-dirs` matches the same script path under two or more of
+  `.agents`, `.claude` and `.cursor`. They report MEDIUM with an AIVSS score of 5.2, a placeholder
+  because no AVE record describes this text, and `ave_id` is `null`. They do not read the script.
+  A key, a sentence or a path split over two lines is not matched (`docs/LIMITATIONS.md`) (#312).
+
+### Changed
+
+- The README no longer says that every pattern rule and every finding maps to an AVE record: it
+  says where one exists, and names the four rules above that have none yet (#312).
+
 ## [1.4.0] - 2026-12-20
 
 Measured on `anthropics/skills` at `c82f95b` (the `skills/` folder, `yara` extra): bawbel 1.3.0 reports HIGH or CRITICAL findings in 19 skill folders (132 findings); this release reports them in 3 skill folders (29 findings).
