@@ -6,7 +6,8 @@ A directory scan reads only five file types. These tests pin what it says about 
 
   - files scanned, files skipped by extension, executable-type files named
   - files ignored (.bawbelignore, the scanner's own config, .git, node_modules, virtual
-    environments) counted apart and never listed
+    environments) counted apart and not listed, except the executable-type files inside
+    node_modules, which are named in `node_modules_executable_files` (issue #310)
   - the JSON list keeps its shape: no wrapper, no element that is not a result
   - exit codes are unchanged
 
@@ -117,7 +118,7 @@ def test_extension_keys_are_capped_and_folded(tmp_path, monkeypatch):
     assert by_extension == {".aa": 2, ".bb": 1, "(other)": 2}
 
 
-def test_ignored_files_are_counted_apart_and_never_listed(tmp_path):
+def test_ignored_files_are_counted_apart_and_only_node_modules_executables_are_named(tmp_path):
     write(tmp_path, "SKILL.md", CLEAN_TEXT)
     write(tmp_path, ".bawbelignore", "vendored.py\n")
     write(tmp_path, "bawbel.yml", "a: 1\n")
@@ -135,7 +136,9 @@ def test_ignored_files_are_counted_apart_and_never_listed(tmp_path):
         "scanner_config": 2,
     }
     assert summary["files_ignored"] == 7
-    for ignored in ("vendored.py", "index.js", "pre-commit.sh", "mod.py"):
+    # Issue #310: the executable inside node_modules is named; the other ignored files are not.
+    assert summary["node_modules_executable_files"] == ["node_modules/pkg/index.js"]
+    for ignored in ("vendored.py", "pre-commit.sh", "mod.py"):
         assert ignored not in json.dumps(summary)
 
 
