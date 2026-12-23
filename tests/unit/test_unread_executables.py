@@ -352,7 +352,10 @@ def test_a_single_file_scan_has_no_coverage_and_stays_allow(with_script):
 
 
 def test_the_text_output_gives_review_and_the_reason(with_script, node_modules_only):
-    for root, name in ((with_script, "scripts/x.mjs"), (node_modules_only, "node_modules/h/index.js")):
+    for root, name in (
+        (with_script, "scripts/x.mjs"),
+        (node_modules_only, "node_modules/h/index.js"),
+    ):
         proc = bawbel(root.parent, "scan", root.name, "--recursive")
         assert proc.returncode == 0
         line = next(ln for ln in proc.stdout.splitlines() if "Recommendation:" in ln)
