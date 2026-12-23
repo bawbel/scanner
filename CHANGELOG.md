@@ -4,6 +4,25 @@ All notable changes to bawbel-scanner are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 Versioning follows [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- `coverage` names the executable-type files inside `node_modules`, which it counted as ignored and
+  never listed: `node_modules_executable_files` (the first 50, relative to the scanned directory)
+  and `node_modules_executable_files_omitted` (the count of the rest). `.git` and virtual
+  environments stay excluded and unnamed, and so does a file that `.bawbelignore` matched. A JSON
+  result also gets `recommendation_reason`, and the SARIF invocation gets `recommendationReason` and
+  a `bawbel-executables-not-read` warning (#310).
+
+### Changed
+
+- A directory scan that finds nothing and did not read an executable-type file now recommends
+  `REVIEW`, not `ALLOW`, and says why: in the text summary, in `recommendation_reason` and in SARIF.
+  A skill whose `SKILL.md` asks to run `scripts/x.mjs`, or whose only script is inside
+  `node_modules`, used to get `ALLOW`. A directory with no executable-type file is `ALLOW` as before,
+  `BLOCK` is decided as before, and no exit code changes (#310).
+
 ## [1.4.0] - 2026-12-20
 
 Measured on `anthropics/skills` at `c82f95b` (the `skills/` folder, `yara` extra): bawbel 1.3.0 reports HIGH or CRITICAL findings in 19 skill folders (132 findings); this release reports them in 3 skill folders (29 findings).

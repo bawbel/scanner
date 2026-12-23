@@ -115,8 +115,16 @@ class Info:
     RECOMMENDATION_LABEL = "Recommendation:"
     RECOMMENDATION_ALLOW = "no findings from the engines that ran"
     RECOMMENDATION_REVIEW = (
-        "findings present, none blocking; or an engine failed or a required engine did not run"
+        "findings present, none blocking; or an engine failed or a required engine did not run; "
+        "or an executable file was not read"
     )
+    # Why a result with no findings is REVIEW when a directory scan left an executable file unread.
+    # {names} is a comma separated list of at most three paths, then "and N more".
+    RECOMMENDATION_REASON_UNREAD_ONE = "no findings, but an executable file was not read: {names}"
+    RECOMMENDATION_REASON_UNREAD_MANY = (
+        "no findings, but {count} executable files were not read: {names}"
+    )
+    RECOMMENDATION_REASON_MORE = "and {more} more"
     RECOMMENDATION_BLOCK = "a finding at or above the threshold, or a CRITICAL toxic flow"
     REPORT_COMING_SOON = "Full A-BOM report generation coming in v0.2.0"
     NO_FILES_FOUND = "No scannable files found in: {path}"
