@@ -8,7 +8,9 @@ nothing about the rest, so this walks the tree once and says what was left out:
     skipped   a file nobody read, counted by extension (executable-type files are named)
     ignored   a file the user or the scanner excluded: matched by .bawbelignore, the scanner's
               own configuration at the root, or inside .git, node_modules or a virtual
-              environment. Counted, never listed
+              environment. Counted. Only the executable-type files inside node_modules are also
+              named (issue 310), capped like the others, because a skill can ship a script there
+              that nothing reads; .git and virtual environments are never named
 
 Ignoring changes what is counted here, not what is scanned: a text file inside node_modules is
 still scanned today. Paths are relative to the scanned directory and never absolute.
@@ -27,6 +29,7 @@ from typing import Iterable, Optional
 
 from scanner.config import (
     COVERAGE_EXCLUDED_DIRS,
+    COVERAGE_NAMED_IGNORED_DIRS,
     COVERAGE_MAX_EXTENSION_KEYS,
     COVERAGE_MAX_NAMED_FILES,
     EXECUTABLE_EXTENSIONS,
@@ -53,6 +56,11 @@ IGNORED_SCANNER_CONFIG = "scanner_config"
 IGNORED_DIRECTORY = "excluded_directory"
 
 _IGNORE_SEARCH_LEVELS = 10  # how far up check_bawbelignore looks for a .bawbelignore
+
+# Why a directory is excluded from the walk. The outermost unnamed reason wins: a node_modules
+# inside .git or a virtual environment is not named, and a .git inside node_modules is not either.
+_NAMED = "named"  # its executable-type files are named (COVERAGE_NAMED_IGNORED_DIRS)
+_UNNAMED = "unnamed"  # .git, a virtual environment: counted only
 
 
 @dataclass
@@ -140,19 +148,30 @@ def build_coverage(
     skipped_reason: Counter = Counter()
     ignored_reason: Counter = Counter()
     executables: list[str] = []
+    ignored_executables: list[str] = []  # inside an excluded directory whose executables are named
     pyc_paths: list[Path] = []
     index = _IgnoreIndex()
-    excluded: dict[str, bool] = {root_str: False}  # the root is never excluded: it was named
+    excluded: dict[str, Optional[str]] = {
+        root_str: None
+    }  # the root is never excluded: it was named
 
     for dirpath, dirnames, filenames in os.walk(root, followlinks=False):
-        here_excluded = excluded.get(dirpath, False)
+        here_excluded = excluded.get(dirpath)
         for name in dirnames:
             child = os.path.join(dirpath, name)
-            excluded[child] = (
-                here_excluded
-                or name in COVERAGE_EXCLUDED_DIRS
-                or os.path.isfile(os.path.join(child, VENV_MARKER_FILE))
+            unnamed_here = (
+                name in COVERAGE_EXCLUDED_DIRS and name not in COVERAGE_NAMED_IGNORED_DIRS
             )
+            if (
+                here_excluded == _UNNAMED
+                or unnamed_here
+                or os.path.isfile(os.path.join(child, VENV_MARKER_FILE))
+            ):
+                excluded[child] = _UNNAMED
+            elif here_excluded == _NAMED or name in COVERAGE_NAMED_IGNORED_DIRS:
+                excluded[child] = _NAMED
+            else:
+                excluded[child] = None
         at_top = dirpath == root_str
 
         for name in filenames:
@@ -161,6 +180,12 @@ def build_coverage(
                 continue
             if here_excluded:
                 ignored_reason[IGNORED_DIRECTORY] += 1
+                if (
+                    here_excluded == _NAMED
+                    and extension_key(name) in EXECUTABLE_EXTENSIONS
+                    and (no_ignore or not index.matches(Path(full)))
+                ):
+                    ignored_executables.append(Path(os.path.relpath(full, root)).as_posix())
                 continue
             if at_top and name in SCANNER_CONFIG_FILES:
                 ignored_reason[IGNORED_SCANNER_CONFIG] += 1
@@ -180,6 +205,8 @@ def build_coverage(
 
     executables.sort()
     named = executables[:COVERAGE_MAX_NAMED_FILES]
+    ignored_executables.sort()
+    named_ignored = ignored_executables[:COVERAGE_MAX_NAMED_FILES]
     summary = {
         "directory_scan": True,
         "files_scanned": len(scanned),
@@ -188,6 +215,8 @@ def build_coverage(
         "skipped_by_reason": dict(sorted(skipped_reason.items())),
         "executable_files": named,
         "executable_files_omitted": len(executables) - len(named),
+        "node_modules_executable_files": named_ignored,
+        "node_modules_executable_files_omitted": len(ignored_executables) - len(named_ignored),
         "files_ignored": sum(ignored_reason.values()),
         "ignored_by_reason": dict(sorted(ignored_reason.items())),
         "bytecode_headers_checked": len(pyc_paths),

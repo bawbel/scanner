@@ -64,6 +64,9 @@ class ScanResult:
     # "ALLOW" | "REVIEW" | "BLOCK", or None. Set by `bawbel scan`, which knows the
     # --fail-on-severity threshold; scan() leaves it None. See scanner/core/recommendation.py.
     recommendation: Optional[str] = None
+    # Why the recommendation is REVIEW when nothing was found: a directory scan left an executable
+    # file unread (issue #310). None otherwise, for every other cause and for ALLOW and BLOCK.
+    recommendation_reason: Optional[str] = None
 
     # -- Computed properties (stable) ----------------------------------------
 
@@ -118,6 +121,7 @@ class ScanResult:
             "risk_score": self.risk_score,
             "max_severity": self.max_severity.value if self.max_severity else None,
             "recommendation": self.recommendation,
+            "recommendation_reason": self.recommendation_reason,
             "engines_run": list(self.engines_run),
             "engines_degraded": [d.to_dict() for d in self.engines_degraded],
             "metadata": {"inference_usage": [u.to_dict() for u in self.inference_usage]},
