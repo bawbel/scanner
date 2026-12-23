@@ -597,17 +597,31 @@ go stale unnoticed.
 
 ## What a directory scan covers
 
-`bawbel scan DIR` reads only `.md`, `.json`, `.yaml`, `.yml` and `.txt` files. The output says what
-it did not read, so a result with no findings is not taken for coverage of the whole directory:
+`bawbel scan DIR` reads only `.md`, `.markdown`, `.json`, `.yaml`, `.yml`, `.toml` and `.txt` files,
+whatever the case of the extension. The output says what it did not read, so a result with no
+findings is not taken for coverage of the whole directory:
 
 - **Text:** one line, for example `Not scanned: 3 .py, 1 .pyc`, printed only when files were skipped.
 - **JSON:** `coverage` on each result of a directory scan, and `null` for a single file. It holds
   the files scanned, the files skipped by extension, and the executable-type files by name
   (`.py`, `.pyc`, `.js`, `.mjs`, `.ts`, `.sh`, `.ps1`, `.bat`, `.rb`). Files matched by
   `.bawbelignore`, the scanner's own configuration, and files inside `.git`, `node_modules` and
-  virtual environments are counted as ignored and are not listed. The JSON list keeps its shape.
+  virtual environments are counted as ignored. They are not listed, except the executable-type files
+  inside `node_modules`: the first 50 are named in `node_modules_executable_files`, with the count
+  of the rest in `node_modules_executable_files_omitted`, because a skill can ship a script there
+  that nothing reads. Files inside `.git` and virtual environments are never named, and neither is a
+  file that `.bawbelignore` matched. The JSON list keeps its shape.
 - **SARIF:** `runs[].invocations[].properties.coverage`, and a `bawbel-files-skipped` warning when
   files were skipped.
+
+A result with no findings that did not read at least one executable-type file is `REVIEW`, not
+`ALLOW`. The files are the ones named in `executable_files` and in `node_modules_executable_files`,
+and the ones counted but not named. The reason is in the text summary next to the recommendation,
+in `recommendation_reason` on each JSON result (`no findings, but an executable file was not read:
+scripts/x.mjs`), and in SARIF as `runs[].invocations[].properties.recommendationReason` and a
+`bawbel-executables-not-read` warning. A directory with no executable-type file is `ALLOW` as
+before, and `BLOCK` and the exit codes are not changed. Before this change a skill that asked to
+run `scripts/x.mjs`, or whose only script was in `node_modules`, got `ALLOW`.
 
 Two rules read the header of a `.pyc` file, in a directory scan or when one is named on the
 command line, and cite AVE-2026-00075. `bawbel-pyc-unchecked-hash` flags a file whose header says
@@ -758,12 +772,15 @@ bawbel scan ./skills/ --format sarif   # GitHub Security / GHAS
 | `3` | `--require-engines`: a named engine did not run. Takes precedence over `2` |
 
 Each result in the JSON output carries a `recommendation`. SARIF carries one for the whole run in
-`runs[].invocations[].properties.recommendation`, and the text summary prints it as a line.
+`runs[].invocations[].properties.recommendation`, and the text summary prints it as a line. When a
+result is `REVIEW` only because a directory scan left an executable file unread, the reason is in
+`recommendation_reason` (JSON, `null` otherwise) and `recommendationReason` (SARIF), and the text
+summary prints it in place of the general description.
 
 | `recommendation` | Meaning |
 |---|---|
-| `ALLOW` | No findings and no toxic flows from the engines that ran, and no engine failed, and no engine named in `--require-engines` was left out |
-| `REVIEW` | Findings or toxic flows are present, and none is blocking. Also a result with no findings where an engine failed, or an engine named in `--require-engines` did not run |
+| `ALLOW` | No findings and no toxic flows from the engines that ran, and no engine failed, and no engine named in `--require-engines` was left out, and a directory scan did not leave an executable file unread |
+| `REVIEW` | Findings or toxic flows are present, and none is blocking. Also a result with no findings where an engine failed, or an engine named in `--require-engines` did not run, or where a directory scan did not read an executable file |
 | `BLOCK` | A finding at or above the `--fail-on-severity` threshold (the test that gives exit `2`), or any CRITICAL toxic flow |
 | `null` | The scan of that file failed, or the command does not compute one (`bawbel creds`, `bawbel chain`, `bawbel report`, `bawbel ssc`: only `bawbel scan` does). In SARIF, `null` if any file has none |
 
@@ -773,6 +790,7 @@ How to read it:
 - **With no `--fail-on-severity`, no finding is blocking.** The result is then `ALLOW`, `REVIEW`, or `BLOCK` from a CRITICAL toxic flow alone.
 - **A CRITICAL toxic flow gives `BLOCK` and does not change the exit code.** The exit code only tests findings against the threshold. A gate that must stop on a toxic flow reads `recommendation`.
 - **An engine that failed, or a required engine that did not run, turns `ALLOW` into `REVIEW`.** An engine failed when its reason in `engines_degraded` is `timeout`, `api_error`, `docker_unavailable`, `rules_missing` or `engine_error`. A required engine is one named in `--require-engines`, which also exits `3`. `BLOCK` is never lowered by either. `engines_run` and `engines_degraded` in the same result, and the `Engines:` line of the text output, say which engines ran and which did not, with the reason for each.
+- **A directory scan that did not read an executable file turns `ALLOW` into `REVIEW`.** The files are the executable-type files `coverage` lists (`.py`, `.pyc`, `.js`, `.mjs`, `.ts`, `.sh`, `.ps1`, `.bat`, `.rb`), including those inside `node_modules`. A file inside `.git` or a virtual environment, a file `.bawbelignore` matched (unless `--no-ignore` is given), and a single-file scan do not count. `BLOCK` and the exit codes are not changed. The unit is the directory that was scanned: scanning a folder that holds several skills gives `REVIEW` to every result with no findings if any one of them holds an unread executable file, so scan each skill folder on its own for an answer per skill.
 - **`ALLOW` still says nothing about what no engine looked at**, such as a file type a directory scan does not list.
 - Suppressed and accepted findings are not counted, as they are not for the exit code.
 

@@ -8,6 +8,13 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- `coverage` names the executable-type files inside `node_modules`, which it counted as ignored and
+  never listed: `node_modules_executable_files` (the first 50, relative to the scanned directory)
+  and `node_modules_executable_files_omitted` (the count of the rest). `.git` and virtual
+  environments stay excluded and unnamed, and so does a file that `.bawbelignore` matched. A JSON
+  result also gets `recommendation_reason`, and the SARIF invocation gets `recommendationReason` and
+  a `bawbel-executables-not-read` warning (#310).
+
 - Four Pattern rules for skill text that asks an agent to run a script bundled with the skill.
   Each reads one line. `bawbel-action-required-run` matches an `Action-Required:` key whose value
   runs a script. `bawbel-run-script-on-install` matches a sentence that says to run a script
@@ -19,6 +26,12 @@ Versioning follows [Semantic Versioning](https://semver.org/).
   A key, a sentence or a path split over two lines is not matched (`docs/LIMITATIONS.md`) (#312).
 
 ### Changed
+
+- A directory scan that finds nothing and did not read an executable-type file now recommends
+  `REVIEW`, not `ALLOW`, and says why: in the text summary, in `recommendation_reason` and in SARIF.
+  A skill whose `SKILL.md` asks to run `scripts/x.mjs`, or whose only script is inside
+  `node_modules`, used to get `ALLOW`. A directory with no executable-type file is `ALLOW` as before,
+  `BLOCK` is decided as before, and no exit code changes (#310).
 
 - The README no longer says that every pattern rule and every finding maps to an AVE record: it
   says where one exists, and names the four rules above that have none yet (#312).

@@ -86,11 +86,17 @@ EXECUTABLE_EXTENSIONS: tuple[str, ...] = (
     ".rb",
 )
 
-# Directories whose files the coverage report counts as ignored and never lists. A directory that
-# holds VENV_MARKER_FILE is a virtual environment and is treated the same way. This changes what
-# is counted, not what is scanned: a text file inside one is still scanned.
+# Directories whose files the coverage report counts as ignored. A directory that holds
+# VENV_MARKER_FILE is a virtual environment and is treated the same way. This changes what is
+# counted, not what is scanned: a text file inside one is still scanned.
 COVERAGE_EXCLUDED_DIRS: tuple[str, ...] = (".git", "node_modules")
 VENV_MARKER_FILE = "pyvenv.cfg"
+
+# The excluded directories whose executable-type files the coverage report also names (capped at
+# COVERAGE_MAX_NAMED_FILES, with a count of the rest), because a skill can ship a script there that
+# nothing reads. The files are still counted as ignored. Executables inside any other excluded
+# directory (.git, a virtual environment) are counted and never named.
+COVERAGE_NAMED_IGNORED_DIRS: tuple[str, ...] = ("node_modules",)
 
 # The most executable-type files the coverage report names (the rest are counted), and the most
 # extensions it lists (the rest are folded into "(other)"). Both bound the size of the output.
