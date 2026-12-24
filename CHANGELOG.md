@@ -8,6 +8,13 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- A match inside a fenced code block (three backticks or three tildes, closed) is listed in
+  `suppressed_findings` with a `suppression_reason` that starts with `code_block`, at its line in
+  the file, and is not counted: the score, `BLOCK`, toxic flows and every exit code are as
+  before. Pattern, YARA and Semgrep read the text inside the fences in a second run, only when
+  a fence holds text; the LLM engine already read it. A match you ignored or accepted keeps
+  your reason. A fence that is never closed is scanned as before (#315).
+
 - `coverage` names the executable-type files inside `node_modules`, which it counted as ignored and
   never listed: `node_modules_executable_files` (the first 50, relative to the scanned directory)
   and `node_modules_executable_files_omitted` (the count of the rest). `.git` and virtual
@@ -26,6 +33,13 @@ Versioning follows [Semantic Versioning](https://semver.org/).
   A key, a sentence or a path split over two lines is not matched (`docs/LIMITATIONS.md`) (#312).
 
 ### Changed
+
+- A HIGH or CRITICAL match inside a fenced code block turns a result with no findings from
+  `ALLOW` into `REVIEW`, and `recommendation_reason` names it (text, JSON, SARIF). A MEDIUM or
+  LOW one is listed and the result stays `ALLOW`. It never gives `BLOCK`. Under `--no-ignore`
+  (and `BAWBEL_NO_IGNORE=true`) fences are no longer blanked, so a fenced match is an ordinary
+  finding: it counts toward the score and `BLOCK`, and with `--fail-on-severity` it can exit
+  `2` where it exited `0` before (#315).
 
 - A directory scan that finds nothing and did not read an executable-type file now recommends
   `REVIEW`, not `ALLOW`, and says why: in the text summary, in `recommendation_reason` and in SARIF.

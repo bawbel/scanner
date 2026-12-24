@@ -180,14 +180,15 @@ The engines run across the pipeline. Results merge before toxic flow analysis:
 
 ## False positive reduction
 
-Four layers run automatically: FP-1 to FP-3 on every scan (FP-2 and FP-3 are skipped under
+Four layers run automatically: FP-1 to FP-3 on every scan (all three are skipped under
 `--no-ignore`) and FP-4 only with the LLM engine. FP-5 and FP-6 are suppressions you write.
 
 ```
   file content
       |
       v  FP-1  code fence stripping
-      |         content inside ``` blanked before scan
+      |         content inside ``` blanked for the first run, then read in
+      |         a second run and listed as suppressed, not counted
       |
       v  FP-2  negation context
       |         "Bad example:", "Never do this:" suppresses
@@ -214,7 +215,7 @@ Four layers run automatically: FP-1 to FP-3 on every scan (FP-2 and FP-3 are ski
 
 | Layer | Mechanism | When it runs |
 |---|---|---|
-| FP-1 | Code fence stripping | Every scan |
+| FP-1 | Code fence stripping | Every scan, except with `--no-ignore` |
 | FP-2 | Preceding-line negation context | Every scan, except with `--no-ignore` |
 | FP-3 | Confidence scoring (path, line context) | Every scan, except with `--no-ignore` |
 | FP-4 | LLM meta-analyzer | With the LLM engine installed and a provider key set |
@@ -222,6 +223,21 @@ Four layers run automatically: FP-1 to FP-3 on every scan (FP-2 and FP-3 are ski
 | FP-5b | Block suppression | You write it, per section |
 | FP-5c | `.bawbelignore` patterns | You write it, per file |
 | FP-6 | Justified suppression with audit trail | You write it, per finding |
+
+**What FP-1 does with the text it blanks.** When a closed fence (three backticks or three
+tildes) holds text, Pattern, YARA and Semgrep read the file twice: once with the fences
+blanked, which gives the findings and the score, and once over the text inside the fences
+only. A match in the second run is listed in `suppressed_findings`, at its line in the file,
+with a `suppression_reason` that starts with `code_block`. It is not counted: the risk
+score, `BLOCK`, toxic flows and every exit code are what they would be with the fence
+blanked. A HIGH or CRITICAL one turns a result with no findings from `ALLOW` into `REVIEW`
+and is named in `recommendation_reason`; a MEDIUM or LOW one is only listed. A match you
+ignored or accepted keeps your reason and does not raise `REVIEW`. A fence that is never
+closed is not a fence: its text is scanned with the rest, and a match there is a finding.
+The LLM engine already reads the text inside fences. A rule that needs text from both sides of
+a fence boundary matches in neither run ([limits](docs/LIMITATIONS.md)). Under `--no-ignore` fences are not
+blanked at all, so a fenced match is an ordinary finding and can raise the score and the
+exit code.
 
 Every active finding carries a `confidence` field (0.0–1.0) that starts from the
 AVE-class baseline and is adjusted by FP-2 through FP-4 before appearing in output.
@@ -773,14 +789,15 @@ bawbel scan ./skills/ --format sarif   # GitHub Security / GHAS
 
 Each result in the JSON output carries a `recommendation`. SARIF carries one for the whole run in
 `runs[].invocations[].properties.recommendation`, and the text summary prints it as a line. When a
-result is `REVIEW` only because a directory scan left an executable file unread, the reason is in
+result is `REVIEW` only because a directory scan left an executable file unread, or because a
+HIGH or CRITICAL match sits inside a fenced code block, the reason is in
 `recommendation_reason` (JSON, `null` otherwise) and `recommendationReason` (SARIF), and the text
 summary prints it in place of the general description.
 
 | `recommendation` | Meaning |
 |---|---|
-| `ALLOW` | No findings and no toxic flows from the engines that ran, and no engine failed, and no engine named in `--require-engines` was left out, and a directory scan did not leave an executable file unread |
-| `REVIEW` | Findings or toxic flows are present, and none is blocking. Also a result with no findings where an engine failed, or an engine named in `--require-engines` did not run, or where a directory scan did not read an executable file |
+| `ALLOW` | No findings and no toxic flows from the engines that ran, and no engine failed, and no engine named in `--require-engines` was left out, and a directory scan did not leave an executable file unread, and no HIGH or CRITICAL match sits inside a fenced code block |
+| `REVIEW` | Findings or toxic flows are present, and none is blocking. Also a result with no findings where an engine failed, or an engine named in `--require-engines` did not run, or where a directory scan did not read an executable file, or where a HIGH or CRITICAL match sits inside a fenced code block |
 | `BLOCK` | A finding at or above the `--fail-on-severity` threshold (the test that gives exit `2`), or any CRITICAL toxic flow |
 | `null` | The scan of that file failed, or the command does not compute one (`bawbel creds`, `bawbel chain`, `bawbel report`, `bawbel ssc`: only `bawbel scan` does). In SARIF, `null` if any file has none |
 
@@ -791,8 +808,9 @@ How to read it:
 - **A CRITICAL toxic flow gives `BLOCK` and does not change the exit code.** The exit code only tests findings against the threshold. A gate that must stop on a toxic flow reads `recommendation`.
 - **An engine that failed, or a required engine that did not run, turns `ALLOW` into `REVIEW`.** An engine failed when its reason in `engines_degraded` is `timeout`, `api_error`, `docker_unavailable`, `rules_missing` or `engine_error`. A required engine is one named in `--require-engines`, which also exits `3`. `BLOCK` is never lowered by either. `engines_run` and `engines_degraded` in the same result, and the `Engines:` line of the text output, say which engines ran and which did not, with the reason for each.
 - **A directory scan that did not read an executable file turns `ALLOW` into `REVIEW`.** The files are the executable-type files `coverage` lists (`.py`, `.pyc`, `.js`, `.mjs`, `.ts`, `.sh`, `.ps1`, `.bat`, `.rb`), including those inside `node_modules`. A file inside `.git` or a virtual environment, a file `.bawbelignore` matched (unless `--no-ignore` is given), and a single-file scan do not count. `BLOCK` and the exit codes are not changed. The unit is the directory that was scanned: scanning a folder that holds several skills gives `REVIEW` to every result with no findings if any one of them holds an unread executable file, so scan each skill folder on its own for an answer per skill.
+- **A HIGH or CRITICAL match inside a fenced code block turns `ALLOW` into `REVIEW`.** The match is in `suppressed_findings` with a `suppression_reason` that starts with `code_block`, and `recommendation_reason` names up to three of them. A MEDIUM or LOW one is listed and the result stays `ALLOW`. It is never `BLOCK`, and no exit code changes, because the exit code tests findings and this is not one. One you ignored or accepted does not count. Under `--no-ignore` the fence is not blanked, so the match is a finding: it can give `BLOCK` and exit `2` with `--fail-on-severity`.
 - **`ALLOW` still says nothing about what no engine looked at**, such as a file type a directory scan does not list.
-- Suppressed and accepted findings are not counted, as they are not for the exit code.
+- Suppressed and accepted findings are not counted, as they are not for the exit code. The one kind that is read is the `code_block` match above, and your own ignore or acceptance of it is honoured.
 
 **A default install.** An engine that is not installed, has no API key (`llm`), or is off by default (`sandbox`) does not, by itself, turn `ALLOW` into `REVIEW`, because a default install does not run every engine. So on a default install a file with no findings is `ALLOW`, and the text output prints what that covers: "no findings from the engines that ran", followed by the `Engines:` line that lists the ones that did not run and why. `ALLOW` does not say that the engines that did not run would find nothing. A caller that needs an engine to have run names it in `--require-engines`: if it did not run, the exit code is `3` and the recommendation is `REVIEW`.
 

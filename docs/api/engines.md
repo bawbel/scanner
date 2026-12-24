@@ -69,7 +69,7 @@ run_yara_scan(
 | Parameter | Type | Description |
 |---|---|---|
 | `file_path` | `str` | Path to the file to scan |
-| `stripped_content` | `str \| None` | Pre-processed content with code fences blanked. When provided, YARA scans this instead of the raw file. Line numbers still map to the original. |
+| `stripped_content` | `str \| None` | Pre-processed content. `scan()` passes the file with code fences blanked, and then, when a fence holds text, the text inside the fences with everything else blanked. When provided, YARA scans this instead of the raw file. Line numbers still map to the original. |
 
 ```python
 from scanner.engines.yara_engine import run_yara_scan
