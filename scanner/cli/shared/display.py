@@ -295,7 +295,9 @@ def build_scan_renderables(
         )
 
     if result.recommendation:
-        gloss = getattr(Info, f"RECOMMENDATION_{result.recommendation}", "")
+        gloss = result.recommendation_reason or getattr(
+            Info, f"RECOMMENDATION_{result.recommendation}", ""
+        )
         style = {"BLOCK": "bold red", "REVIEW": "yellow"}.get(result.recommendation, "bold")
         items.append(
             Text.assemble(

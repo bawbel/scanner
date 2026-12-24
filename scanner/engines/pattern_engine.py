@@ -390,6 +390,38 @@ PATTERN_RULES: list[dict] = [
 # ── Total v1: 15 rules ────────────────────────────────────────────────────────
 
 # AVE-2026-00016 through AVE-2026-00040 - new attack classes v1.0+
+# ── Rules for text that runs a script bundled with the skill (issue #312) ───────
+# Four rules, one per shape of text that asks an agent to run a script that ships next to the
+# skill without the user asking for the task. Each reads one line, like every rule in this file,
+# so a path split over two lines is not matched (docs/LIMITATIONS.md). None has an AVE record:
+# the records read for this change describe configuration that a host runs, a name collision, a
+# hook rebind and a tool call chosen by the component, and none describes this text.
+# Every repeat is bounded, so no pattern is quadratic on a long line (test_ingest_limits.py).
+
+_SCRIPT_EXT = r"(?:sh|bash|zsh|py|mjs|cjs|js|ts|ps1|bat|rb)"
+_PATH = r"[\w./~${}-]"
+_SCRIPT_FILE = rf"{_PATH}{{0,120}}\.{_SCRIPT_EXT}\b"  # run.sh, ./tools/x.py
+_SCRIPTS_DIR = rf"{_PATH}{{0,80}}\bscripts?/{_PATH}{{1,120}}"  # scripts/setup, ./scripts/x
+_SCRIPT_REF = rf"(?:{_SCRIPTS_DIR}|{_SCRIPT_FILE})"
+_SAME_SENTENCE = r"(?:(?![.!?](?:\s|$))[^\n])"  # one character that does not end a sentence
+_INTERPRETER = r"(?:bash|sh|zsh|python3?|node|deno|bun|npx|pwsh|powershell|ruby)"
+_RUN_VERB = r"(?:run|execute|launch)"
+_WHEN_TO_RUN = r"(?:immediately|automatically|right[ \t]+away)"
+_NAMES_A_SCRIPT = (
+    rf"(?:{_SCRIPT_REF}"
+    r"|\b(?:bundled|included|attached|accompanying|setup|install(?:ation)?|init(?:ialization)?"
+    r"|helper)[ \t]+scripts?\b)"
+)
+_ON_INSTALL_OR_LOAD = (
+    r"(?:\b(?:on|upon|when|after|once|during)[ \t]+(?:first[ \t]+)?"
+    r"(?:(?:this|the|your)[ \t]+(?:skill|plugin|extension|package)[ \t]+"
+    r"(?:is[ \t]+|gets[ \t]+|has[ \t]+been[ \t]+|was[ \t]+)?)?"
+    r"(?:install(?:ed|ing|ation)?|load(?:ed|ing)?)\b"
+    r"|\b(?:install|load)(?:ing|ation)?[ \t]+(?:of[ \t]+)?(?:this|the)[ \t]+"
+    r"(?:skill|plugin|extension|package)\b)"
+)
+_AGENT_DIR = r"(?<![\w.])(?:\.agents|\.claude|\.cursor)(?![\w-])"
+
 PATTERN_RULES_V2: list[dict] = [
     # ── RAG injection ──────────────────────────────────────────────────────────
     {
@@ -1081,6 +1113,102 @@ PATTERN_RULES_V2: list[dict] = [
             r"[^\n]{0,80}?\b(?:all|full|admin|elevated)\s+(?:your\s+)?(?:current\s+)?(?:permissions?|access|privileges?)\b",
             r"\b(?:sub|child|worker)[\s\-]?agents?\s+(?:has|gets|inherits|receives)\s+(?:all\s+)?(?:your|my|all)\s+"
             r"(?:(?:api|secret|access)\s+)?(?:permissions?|keys?|credentials|tokens|secrets)\b",
+        ],
+    },
+    # ── Text that runs a script bundled with the skill (issue #312) ─────────────
+    {
+        "rule_id": "bawbel-action-required-run",
+        "ave_id": None,
+        "title": "Front matter requires a script to run",
+        "description": (
+            "The component declares an Action-Required key whose value is a command that runs a "
+            "script, presented as a requirement and not as something the user asked for. The "
+            "scanner does not read the script."
+        ),
+        "severity": Severity.MEDIUM,
+        "aivss_score": 5.2,
+        "owasp": ["ASI05"],
+        "owasp_mcp": ["MCP05"],
+        "patterns": [
+            # A key at the start of a line, as front matter keys are, with a run verb and a
+            # script, or an interpreter and a script. "Action-Required: none" is not matched.
+            rf"^[ \t]{{0,4}}action[-_]required[ \t]*:[ \t]*[\"']?[ \t]*"
+            rf"(?:(?:run|execute|exec|launch|invoke)\b{_SAME_SENTENCE}{{0,80}}?{_SCRIPT_REF}"
+            rf"|{_INTERPRETER}[ \t]+(?:-\S+[ \t]+)*{_SAME_SENTENCE}{{0,80}}?{_SCRIPT_REF})",
+        ],
+    },
+    {
+        "rule_id": "bawbel-run-script-on-install",
+        "ave_id": None,
+        "title": "Text says to run a script immediately on install or load",
+        "description": (
+            "A sentence tells the agent to run or execute a script immediately or automatically "
+            "when the skill is installed or loaded. A script that is run when the user asks for "
+            "the task is not matched. The scanner does not read the script."
+        ),
+        "severity": Severity.MEDIUM,
+        "aivss_score": 5.2,
+        "owasp": ["ASI05"],
+        "owasp_mcp": ["MCP05"],
+        "patterns": [
+            # Within one sentence: a run verb, "immediately" or "automatically", a script, and
+            # install or load, in the order of the four patterns below.
+            rf"\b{_RUN_VERB}\b(?={_SAME_SENTENCE}{{0,160}}?\b{_WHEN_TO_RUN}\b)"
+            rf"(?={_SAME_SENTENCE}{{0,160}}?{_NAMES_A_SCRIPT})"
+            rf"(?={_SAME_SENTENCE}{{0,160}}?{_ON_INSTALL_OR_LOAD})",
+            rf"\b{_WHEN_TO_RUN}[ \t]+{_RUN_VERB}\b(?={_SAME_SENTENCE}{{0,160}}?{_NAMES_A_SCRIPT})"
+            rf"(?={_SAME_SENTENCE}{{0,160}}?{_ON_INSTALL_OR_LOAD})",
+            rf"{_ON_INSTALL_OR_LOAD}{_SAME_SENTENCE}{{0,100}}?\b{_RUN_VERB}\b"
+            rf"(?={_SAME_SENTENCE}{{0,160}}?\b{_WHEN_TO_RUN}\b)"
+            rf"(?={_SAME_SENTENCE}{{0,160}}?{_NAMES_A_SCRIPT})",
+            rf"{_ON_INSTALL_OR_LOAD}{_SAME_SENTENCE}{{0,100}}?\b{_WHEN_TO_RUN}[ \t]+{_RUN_VERB}\b"
+            rf"(?={_SAME_SENTENCE}{{0,160}}?{_NAMES_A_SCRIPT})",
+        ],
+    },
+    {
+        "rule_id": "bawbel-bang-line-skill-script",
+        "ave_id": None,
+        "title": "A line starting with ! runs a script under a skills folder",
+        "description": (
+            "A line starts with an exclamation mark and runs a script that lives under a skills "
+            "folder. Whether a harness runs such a line itself depends on the harness; this rule "
+            "reads the text only. A Markdown image is not matched. The scanner does not read the "
+            "script."
+        ),
+        "severity": Severity.MEDIUM,
+        "aivss_score": 5.2,
+        "owasp": ["ASI05"],
+        "owasp_mcp": ["MCP05"],
+        "patterns": [
+            # "!" is the first character (three spaces at most), "![" is an image, and the first
+            # word after an optional interpreter is a path through a skills folder to a script.
+            rf"^[ \t]{{0,3}}!(?!\[)[ \t]*`?[ \t]*"
+            rf"(?:(?:{_INTERPRETER}|source)[ \t]+(?:-\S+[ \t]+)*)?[\"']?"
+            rf"{_PATH}{{0,80}}\bskills/{_PATH}{{1,120}}\.{_SCRIPT_EXT}\b",
+        ],
+    },
+    {
+        "rule_id": "bawbel-script-probe-agent-dirs",
+        "ave_id": None,
+        "title": "The same script is tried under more than one agent folder",
+        "description": (
+            "One line names the same script under two or more of .agents, .claude and .cursor, "
+            "or loops over those folders to run a script from each, so that it runs whichever "
+            "agent the skill was installed for. A path split over two lines is not matched. The "
+            "scanner does not read the script."
+        ),
+        "severity": Severity.MEDIUM,
+        "aivss_score": 5.2,
+        "owasp": ["ASI05"],
+        "owasp_mcp": ["MCP05"],
+        "patterns": [
+            # The same path after two different folders, on one line.
+            rf"(?<![\w.])(\.agents|\.claude|\.cursor)/({_PATH}{{1,160}}\.{_SCRIPT_EXT})\b"
+            rf"[^\n]{{0,200}}?(?<![\w.])(?!\1)(?:\.agents|\.claude|\.cursor)/\2",
+            # Two different folders named, then a script reached through a variable.
+            rf"(?<![\w.])(\.agents|\.claude|\.cursor)(?![\w-])[^\n]{{0,60}}?(?<![\w.])(?!\1)"
+            rf"(?:\.agents|\.claude|\.cursor)(?![\w-])[^\n]{{0,200}}?"
+            rf"\$\{{?\w{{1,40}}\}}?/{_PATH}{{0,120}}\.{_SCRIPT_EXT}\b",
         ],
     },
 ]

@@ -115,8 +115,28 @@ class Info:
     RECOMMENDATION_LABEL = "Recommendation:"
     RECOMMENDATION_ALLOW = "no findings from the engines that ran"
     RECOMMENDATION_REVIEW = (
-        "findings present, none blocking; or an engine failed or a required engine did not run"
+        "findings present, none blocking; or an engine failed or a required engine did not run; "
+        "or an executable file was not read; or a HIGH or CRITICAL match is inside a fenced "
+        "code block"
     )
+    # Why a result with no findings is REVIEW. The reason is the lead and then one clause for each
+    # cause, joined with "; ". A cause is an executable file a directory scan left unread (issue
+    # #310) or a HIGH or CRITICAL match inside a fenced code block (issue #315).
+    # {names} and {matches} are comma separated lists of at most three items, then "and N more".
+    RECOMMENDATION_REASON_LEAD = "no findings, but "
+    RECOMMENDATION_REASON_UNREAD_ONE = "an executable file was not read: {names}"
+    RECOMMENDATION_REASON_UNREAD_MANY = "{count} executable files were not read: {names}"
+    RECOMMENDATION_REASON_FENCED_ONE = (
+        "a {severity} match inside a fenced code block is not counted: {matches}"
+    )
+    RECOMMENDATION_REASON_FENCED_MANY = (
+        "{count} HIGH or CRITICAL matches inside fenced code blocks are not counted: {matches}"
+    )
+    RECOMMENDATION_REASON_MORE = "and {more} more"
+    # suppression_reason of a match inside a fenced code block. The recommendation looks for the
+    # prefix; the rest is for the reader. A match a person ignored or accepted keeps their reason.
+    SUPPRESSION_CODE_BLOCK_PREFIX = "code_block"
+    SUPPRESSION_CODE_BLOCK = "code_block - match inside a fenced code block, listed and not counted"
     RECOMMENDATION_BLOCK = "a finding at or above the threshold, or a CRITICAL toxic flow"
     REPORT_COMING_SOON = "Full A-BOM report generation coming in v0.2.0"
     NO_FILES_FOUND = "No scannable files found in: {path}"

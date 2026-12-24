@@ -49,6 +49,7 @@ def print_json(results: list[ScanResult]) -> None:
                 "risk_score": r.risk_score,
                 "max_severity": sev_value(r.max_severity) if r.max_severity else None,
                 "recommendation": r.recommendation,
+                "recommendation_reason": r.recommendation_reason,
                 "scan_time_ms": r.scan_time_ms,
                 "has_error": r.has_error,
                 "engines_run": list(r.engines_run),
@@ -113,6 +114,23 @@ def _sarif_invocation(results: list[ScanResult]) -> dict:
                 },
             }
         )
+    reason = next((r.recommendation_reason for r in results if r.recommendation_reason), None)
+    if reason and coverage:
+        notifications.append(
+            {
+                "level": "warning",
+                "descriptor": {"id": "bawbel-executables-not-read"},
+                "message": {"text": reason},
+                "properties": {
+                    "executableFiles": coverage.get("executable_files", []),
+                    "executableFilesOmitted": coverage.get("executable_files_omitted", 0),
+                    "nodeModulesExecutableFiles": coverage.get("node_modules_executable_files", []),
+                    "nodeModulesExecutableFilesOmitted": coverage.get(
+                        "node_modules_executable_files_omitted", 0
+                    ),
+                },
+            }
+        )
     return {
         "executionSuccessful": all(r.error is None for r in results),
         "toolExecutionNotifications": notifications,
@@ -120,6 +138,7 @@ def _sarif_invocation(results: list[ScanResult]) -> dict:
             "enginesRun": sorted(ran),
             "coverage": coverage,
             "recommendation": worst_recommendation(r.recommendation for r in results),
+            "recommendationReason": reason,
         },
     }
 

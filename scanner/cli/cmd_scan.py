@@ -33,7 +33,7 @@ from scanner.cli.shared.utils import (
     parse_required_engines,
 )
 from scanner.config import EXIT_CODE_ENGINE_MISSING, SCANNED_EXTENSIONS
-from scanner.core.recommendation import recommend
+from scanner.core.recommendation import recommend, recommend_with_reason
 from scanner.utils import resolve_path
 
 
@@ -213,7 +213,10 @@ def scan_cmd(  # noqa: PLR0913
         result = scan(str(f), no_ignore=no_ignore, scan_root=str(collection_root(path_obj)))
         if f.suffix.lower() == ".pyc":  # named on the command line: add the header findings
             add_bytecode_findings(result, f, no_ignore=no_ignore)
-        result.recommendation = recommend(result, fail_on_severity, require_engines)
+        result.coverage = coverage  # the recommendation reads it: an unread executable is REVIEW
+        result.recommendation, result.recommendation_reason = recommend_with_reason(
+            result, fail_on_severity, require_engines
+        )
         results.append(result)
         if fmt == "text":
             print_scan_result(
@@ -223,7 +226,10 @@ def scan_cmd(  # noqa: PLR0913
             )
 
     for result in bytecode:
-        result.recommendation = recommend(result, fail_on_severity, require_engines)
+        result.coverage = coverage
+        result.recommendation, result.recommendation_reason = recommend_with_reason(
+            result, fail_on_severity, require_engines
+        )
         results.append(result)
         if fmt == "text":
             print_scan_result(result, show_report_hint=False, scan_root=scan_root)

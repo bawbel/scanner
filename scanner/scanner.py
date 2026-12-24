@@ -42,7 +42,11 @@ from scanner.engines.sandbox_engine import (
 
 # Core pure functions
 from scanner.core.engine_ledger import engine_ledger, report_degraded
-from scanner.core.preprocessor import mask_suppression_comments, strip_code_fences
+from scanner.core.preprocessor import (
+    fenced_code_text,
+    mask_suppression_comments,
+    strip_code_fences,
+)
 from scanner.core.dedup import deduplicate
 from scanner.core.fp_pipeline import run_fp_pipeline
 
@@ -53,7 +57,7 @@ from scanner.core.toxic_flows import detect_toxic_flows
 from scanner.ave_meta import get_ave_meta
 
 # Infrastructure
-from scanner.messages import Logs
+from scanner.messages import Info, Logs
 from scanner.suppression.inline import apply_suppressions, NO_IGNORE
 from scanner.suppression.justified import (
     apply_justified_suppressions,
@@ -216,13 +220,20 @@ def scan(file_path: str, no_ignore: bool = False, scan_root: str | None = None) 
         # ── Step 5: FP-1 - Strip code fences, mask suppression comments ──────
         # Content inside ``` blocks is replaced with blank lines. So is the text of
         # bawbel-ignore / bawbel-accept comments, which would otherwise raise findings of
-        # their own (issue #122). Under --no-ignore a comment is ordinary text and is scanned.
-        # Line numbers stay accurate. Original content preserved for sandbox and suppression.
+        # their own (issue #122). Under --no-ignore a comment is ordinary text and is scanned,
+        # and so is the text inside a fence (issue #315): `engine_text` is what Pattern, YARA and
+        # Semgrep read. Line numbers stay accurate. Original content preserved for suppression.
+        # `stripped` is always the fence-blanked text: the sandbox reads it, as it always has.
         honor_suppressions = not (no_ignore or NO_IGNORE)
         engine_content = mask_suppression_comments(content) if honor_suppressions else content
         stripped = strip_code_fences(engine_content)
+        engine_text = stripped if honor_suppressions else engine_content
+        # The text inside the fences, read in a second run (issue #315). Empty under --no-ignore,
+        # where the fences are not blanked and the first run reads it.
+        fenced = fenced_code_text(engine_content) if honor_suppressions else ""
 
         findings: list[Finding] = []
+        fenced_findings: list[Finding] = []
 
         # ── Stage 0: Magika content-type verification ─────────────────────────
         magika_findings = run_magika_scan(str(path))
@@ -237,15 +248,17 @@ def scan(file_path: str, no_ignore: bool = False, scan_root: str | None = None) 
                 for skipped in ("pattern", "yara", "semgrep", "llm"):
                     report_degraded(skipped, DegradedReason.SKIPPED_CONTENT_TYPE)
             else:
-                findings.extend(run_pattern_scan(stripped))
-                findings.extend(run_yara_scan(str(path), stripped))
-                findings.extend(run_semgrep_scan(str(path), stripped))
+                findings.extend(run_pattern_scan(engine_text))
+                findings.extend(run_yara_scan(str(path), engine_text))
+                findings.extend(run_semgrep_scan(str(path), engine_text))
                 findings.extend(run_llm_scan(engine_content))
+                fenced_findings = _scan_fenced_text(path, fenced)
         else:
-            findings.extend(run_pattern_scan(stripped))
-            findings.extend(run_yara_scan(str(path), stripped))
-            findings.extend(run_semgrep_scan(str(path), stripped))
+            findings.extend(run_pattern_scan(engine_text))
+            findings.extend(run_yara_scan(str(path), engine_text))
+            findings.extend(run_semgrep_scan(str(path), engine_text))
             findings.extend(run_llm_scan(engine_content))
+            fenced_findings = _scan_fenced_text(path, fenced)
 
         # ── Stage 3: Behavioral sandbox ───────────────────────────────────────
         if SANDBOX_ENABLED:
@@ -310,6 +323,13 @@ def scan(file_path: str, no_ignore: bool = False, scan_root: str | None = None) 
         active_findings = [f for f in active_findings if not f.suppressed]
         low_confidence.extend(meta_fp)
 
+        # ── Step 8b: matches inside fenced code (issue #315) ──────────────────
+        # They skip the confidence layers and the LLM review above, which weigh a finding the
+        # scan counts, and join here so that an inline ignore, a .bawbelignore and a justified
+        # acceptance treat them as they treat any finding.
+        fenced_ids = {id(f) for f in fenced_findings}
+        active_findings = active_findings + fenced_findings
+
         # ── Step 9: Apply inline suppressions ─────────────────────────────────
         sup = apply_suppressions(
             findings=active_findings,
@@ -333,11 +353,14 @@ def scan(file_path: str, no_ignore: bool = False, scan_root: str | None = None) 
                 file_path=str(path),
             )
 
+    # A fenced match that nobody ignored or accepted is listed and not counted (issue #315).
+    just_active, fenced_listed = _list_fenced_matches(just_active, fenced_ids)
+
     result = ScanResult(
         file_path=str(path),
         component_type=component_type,
         findings=just_active,
-        suppressed_findings=sup.suppressed + just_suppressed + low_confidence,
+        suppressed_findings=sup.suppressed + just_suppressed + low_confidence + fenced_listed,
         scan_time_ms=t.elapsed_ms,
         toxic_flows=toxic_flows,
         accepted_findings=accepted_list,
@@ -362,6 +385,48 @@ def scan(file_path: str, no_ignore: bool = False, scan_root: str | None = None) 
         )
 
     return result
+
+
+def _scan_fenced_text(path: Path, fenced: str) -> list[Finding]:
+    """
+    Pattern, YARA and Semgrep over the text inside fenced code blocks (issue #315).
+
+    `fenced` is the file with everything outside the fences blanked, so a match has the line it
+    has in the file. The first run never sees this text, and this run never sees anything else:
+    the findings of the first run are what they were before. Nothing is read when no fence holds
+    text. The LLM engine is not run again: it already receives the fenced text.
+    """
+    if not fenced.strip():
+        return []
+    found = run_pattern_scan(fenced)
+    found.extend(run_yara_scan(str(path), fenced))
+    found.extend(run_semgrep_scan(str(path), fenced))
+    return deduplicate(found)
+
+
+def _list_fenced_matches(
+    active: list[Finding], fenced_ids: set[int]
+) -> tuple[list[Finding], list[Finding]]:
+    """
+    Take the fenced matches out of the active findings and mark them as listed, not counted.
+
+    Returns (the active findings without them, the fenced matches with the code_block reason). A
+    reason an earlier step gave one that stayed active, such as an expired acceptance, is kept
+    after the code_block reason.
+    """
+    if not fenced_ids:
+        return active, []
+    kept: list[Finding] = []
+    listed: list[Finding] = []
+    for f in active:
+        if id(f) not in fenced_ids:
+            kept.append(f)
+            continue
+        earlier = f.suppression_reason
+        f.suppressed = True
+        f.suppression_reason = Info.SUPPRESSION_CODE_BLOCK + (f"; {earlier}" if earlier else "")
+        listed.append(f)
+    return kept, listed
 
 
 def _log_skip_reason(

@@ -6,6 +6,50 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- A match inside a fenced code block (three backticks or three tildes, closed) is listed in
+  `suppressed_findings` with a `suppression_reason` that starts with `code_block`, at its line in
+  the file, and is not counted: the score, `BLOCK`, toxic flows and every exit code are as
+  before. Pattern, YARA and Semgrep read the text inside the fences in a second run, only when
+  a fence holds text; the LLM engine already read it. A match you ignored or accepted keeps
+  your reason. A fence that is never closed is scanned as before (#315).
+
+- `coverage` names the executable-type files inside `node_modules`, which it counted as ignored and
+  never listed: `node_modules_executable_files` (the first 50, relative to the scanned directory)
+  and `node_modules_executable_files_omitted` (the count of the rest). `.git` and virtual
+  environments stay excluded and unnamed, and so does a file that `.bawbelignore` matched. A JSON
+  result also gets `recommendation_reason`, and the SARIF invocation gets `recommendationReason` and
+  a `bawbel-executables-not-read` warning (#310).
+
+- Four Pattern rules for skill text that asks an agent to run a script bundled with the skill.
+  Each reads one line. `bawbel-action-required-run` matches an `Action-Required:` key whose value
+  runs a script. `bawbel-run-script-on-install` matches a sentence that says to run a script
+  immediately or automatically when the skill is installed or loaded.
+  `bawbel-bang-line-skill-script` matches a line that starts with `!` and runs a script under a
+  skills folder. `bawbel-script-probe-agent-dirs` matches the same script path under two or more of
+  `.agents`, `.claude` and `.cursor`. They report MEDIUM with an AIVSS score of 5.2, a placeholder
+  because no AVE record describes this text, and `ave_id` is `null`. They do not read the script.
+  A key, a sentence or a path split over two lines is not matched (`docs/LIMITATIONS.md`) (#312).
+
+### Changed
+
+- A HIGH or CRITICAL match inside a fenced code block turns a result with no findings from
+  `ALLOW` into `REVIEW`, and `recommendation_reason` names it (text, JSON, SARIF). A MEDIUM or
+  LOW one is listed and the result stays `ALLOW`. It never gives `BLOCK`. Under `--no-ignore`
+  (and `BAWBEL_NO_IGNORE=true`) fences are no longer blanked, so a fenced match is an ordinary
+  finding: it counts toward the score and `BLOCK`, and with `--fail-on-severity` it can exit
+  `2` where it exited `0` before (#315).
+
+- A directory scan that finds nothing and did not read an executable-type file now recommends
+  `REVIEW`, not `ALLOW`, and says why: in the text summary, in `recommendation_reason` and in SARIF.
+  A skill whose `SKILL.md` asks to run `scripts/x.mjs`, or whose only script is inside
+  `node_modules`, used to get `ALLOW`. A directory with no executable-type file is `ALLOW` as before,
+  `BLOCK` is decided as before, and no exit code changes (#310).
+
+- The README no longer says that every pattern rule and every finding maps to an AVE record: it
+  says where one exists, and names the four rules above that have none yet (#312).
+
 ### Fixed
 
 - SARIF output now puts the AVE id in `properties.ave_id` on each rule and each result that has one (rules with no AVE id carry no `ave_id` key); `helpUri` is unchanged, so a SARIF reader no longer has to parse the id out of the URL (#290).
