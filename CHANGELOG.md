@@ -8,6 +8,15 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- `bawbel scan --fail-on-recommendation review|block`, an opt-in gate that exits `4` when a result's
+  recommendation is `REVIEW` or `BLOCK` (`review`), or `BLOCK` (`block`). A file that could not be
+  scanned, for example one over 10 MB, has no recommendation and exits `4` under either value. Exit `4`
+  is given only when the exit code would have been `0`, so `3` and `2` take precedence, and with no flag
+  every exit code is unchanged. A command inside a fenced code block, a CRITICAL toxic flow and a file
+  that could not be scanned all exit `0` today, even with `--fail-on-severity high`. The reason is
+  printed on stderr, so JSON and SARIF on stdout stay valid. `--watch` with the flag is a usage error.
+  A directory with nothing it can scan still exits `0` (#320).
+
 - A match inside a fenced code block (three backticks or three tildes, closed) is listed in
   `suppressed_findings` with a `suppression_reason` that starts with `code_block`, at its line in
   the file, and is not counted: the score, `BLOCK`, toxic flows and every exit code are as

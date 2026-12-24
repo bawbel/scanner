@@ -32,8 +32,10 @@ from scanner.cli.shared.utils import (
     missing_required_engines,
     parse_required_engines,
 )
-from scanner.config import EXIT_CODE_ENGINE_MISSING, SCANNED_EXTENSIONS
-from scanner.core.recommendation import recommend, recommend_with_reason
+from scanner.config import EXIT_CODE_ENGINE_MISSING, EXIT_CODE_RECOMMENDATION, SCANNED_EXTENSIONS
+from scanner.core.engine_ledger import error_code
+from scanner.core.recommendation import meets_recommendation_gate, recommend, recommend_with_reason
+from scanner.messages import Info
 from scanner.utils import resolve_path
 
 
@@ -125,6 +127,43 @@ def _run_watch(path: str, fmt: str, fail_on_severity: str, recursive: bool) -> N
         observer.join()
 
 
+# ── Recommendation gate ────────────────────────────────────────────────────────
+
+MAX_FAILING_LISTED = 20
+
+
+def _display_name(file_path: str) -> str:
+    """The path relative to the working directory when it is under it, else as given."""
+    try:
+        return str(Path(file_path).relative_to(Path.cwd()))
+    except ValueError:
+        return file_path
+
+
+def _say_which_results_fail(failing: list, total: int, level: str) -> None:
+    """Why exit 4: one line to stderr, then one per result (the first MAX_FAILING_LISTED)."""
+    click.echo(
+        Info.RECOMMENDATION_GATE_SUMMARY.format(count=len(failing), total=total, level=level),
+        err=True,
+    )
+    for result in failing[:MAX_FAILING_LISTED]:
+        name = _display_name(result.file_path)
+        if result.recommendation is None:
+            code = error_code(result.error) or "no recommendation"
+            click.echo(Info.RECOMMENDATION_GATE_NOT_SCANNED.format(name=name, code=code), err=True)
+        else:
+            click.echo(
+                Info.RECOMMENDATION_GATE_RESULT.format(
+                    name=name, recommendation=result.recommendation
+                ),
+                err=True,
+            )
+    if len(failing) > MAX_FAILING_LISTED:
+        click.echo(
+            Info.RECOMMENDATION_GATE_MORE.format(more=len(failing) - MAX_FAILING_LISTED), err=True
+        )
+
+
 # ── Command ────────────────────────────────────────────────────────────────────
 
 
@@ -144,6 +183,16 @@ def _run_watch(path: str, fmt: str, fail_on_severity: str, recursive: bool) -> N
     type=click.Choice(["critical", "high", "medium", "low"]),
     default=None,
     help="Exit code 2 if findings at or above this severity",
+)
+@click.option(
+    "--fail-on-recommendation",
+    "fail_on_recommendation",
+    type=click.Choice(["review", "block"]),
+    default=None,
+    help=(
+        f"Exit code {EXIT_CODE_RECOMMENDATION} if a result is REVIEW or BLOCK (review) or BLOCK (block). "
+        "A file that could not be scanned counts for both. Exit 2 and 3 come first."
+    ),
 )
 @click.option("--recursive", "-r", is_flag=True, help="Scan directory recursively")
 @click.option("--watch", "-w", is_flag=True, help="Watch for changes and re-scan")
@@ -168,6 +217,7 @@ def scan_cmd(  # noqa: PLR0913
     path: str,
     fmt: str,
     fail_on_severity: str,
+    fail_on_recommendation: str,
     recursive: bool,
     watch: bool,
     no_ignore: bool,
@@ -180,6 +230,8 @@ def scan_cmd(  # noqa: PLR0913
     ran: the output lists which engines ran and which did not.
     """
     if watch:
+        if fail_on_recommendation:
+            raise click.UsageError(Info.RECOMMENDATION_GATE_WATCH)
         _run_watch(path, fmt, fail_on_severity, recursive)
         return
 
@@ -256,5 +308,18 @@ def scan_cmd(  # noqa: PLR0913
         threshold = SEVERITY_SCORES.get(fail_on_severity.upper(), 0)
         if worst_severity_score(results) >= threshold:
             sys.exit(2)
+
+    # Opt-in, and last: given only when the exit would have been 0. The exit code above tests findings
+    # against a threshold; this tests the recommendation, which also sees a fenced command, a CRITICAL
+    # toxic flow, and a file that could not be scanned.
+    if fail_on_recommendation:
+        failing = [
+            r
+            for r in results
+            if meets_recommendation_gate(r.recommendation, fail_on_recommendation)
+        ]
+        if failing:
+            _say_which_results_fail(failing, len(results), fail_on_recommendation)
+            sys.exit(EXIT_CODE_RECOMMENDATION)
 
     sys.exit(0)

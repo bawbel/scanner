@@ -244,6 +244,24 @@ def recommend(
     return recommend_with_reason(result, fail_on_severity, required_engines)[0]
 
 
+# The strictness of each --fail-on-recommendation level: the weakest recommendation that fails it.
+_GATE_RANK = {"review": RECOMMENDATIONS.index(REVIEW), "block": RECOMMENDATIONS.index(BLOCK)}
+
+
+def meets_recommendation_gate(recommendation: Optional[str], level: str) -> bool:
+    """
+    True when `bawbel scan --fail-on-recommendation <level>` fails for this one result.
+
+    `review` fails for REVIEW and BLOCK, `block` for BLOCK only. A result with no recommendation is a
+    file that could not be scanned, and it fails both: a gate cannot pass a file it could not read.
+    An unknown level is as strict as `review`. Pure function, never raises.
+    """
+    if recommendation not in RECOMMENDATIONS:
+        return True
+    wanted = _GATE_RANK.get(str(level).lower(), _GATE_RANK["review"])
+    return RECOMMENDATIONS.index(recommendation) >= wanted
+
+
 def worst_recommendation(recommendations: Iterable[Optional[str]]) -> Optional[str]:
     """
     The strongest of several recommendations, for a run that scanned several files.

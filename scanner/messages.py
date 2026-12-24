@@ -138,6 +138,16 @@ class Info:
     SUPPRESSION_CODE_BLOCK_PREFIX = "code_block"
     SUPPRESSION_CODE_BLOCK = "code_block - match inside a fenced code block, listed and not counted"
     RECOMMENDATION_BLOCK = "a finding at or above the threshold, or a CRITICAL toxic flow"
+    # --fail-on-recommendation: written to stderr when the gate fails (exit 4), never to stdout.
+    RECOMMENDATION_GATE_SUMMARY = (
+        "bawbel: {count} of {total} results fail --fail-on-recommendation {level}"
+    )
+    RECOMMENDATION_GATE_RESULT = "bawbel:   {name}: {recommendation}"
+    RECOMMENDATION_GATE_NOT_SCANNED = "bawbel:   {name}: could not be scanned ({code})"
+    RECOMMENDATION_GATE_MORE = "bawbel:   and {more} more"
+    RECOMMENDATION_GATE_WATCH = (
+        "--fail-on-recommendation has no effect with --watch, which does not exit on a result"
+    )
     REPORT_COMING_SOON = "Full A-BOM report generation coming in v0.2.0"
     NO_FILES_FOUND = "No scannable files found in: {path}"
     # What a directory scan did not read. A result with no findings covers only the files read.

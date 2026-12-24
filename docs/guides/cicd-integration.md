@@ -162,6 +162,18 @@ echo "Exit: $?"
 | `1` | `bawbel report` found vulnerabilities |
 | `2` | `bawbel scan --fail-on-severity` threshold breached |
 | `3` | `--require-engines`: a named engine did not run |
+| `4` | `--fail-on-recommendation`: a result is `REVIEW` or `BLOCK` (`review`) or `BLOCK` (`block`), or a file could not be scanned |
+
+`--fail-on-recommendation` is opt-in and is given only when the exit code would have been `0`: `3` comes first, then `2`, then `4`. It stops a pipeline on a command inside a fenced code block, a CRITICAL toxic flow, or a file that could not be scanned, none of which `--fail-on-severity` alone shows in the exit code:
+
+```bash
+bawbel scan ./skills/ --recursive \
+  --fail-on-severity high \
+  --fail-on-recommendation review \
+  --require-engines yara
+```
+
+The reason for exit `4` is printed on stderr. The README section "Exit codes and the recommendation" has the full table.
 
 The JSON output also carries a `recommendation` (`ALLOW`, `REVIEW`, `BLOCK`). The README section "Exit codes and the recommendation" has the full table and says where the recommendation and the exit code differ.
 
