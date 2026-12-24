@@ -31,7 +31,13 @@ from scanner.models import DegradedReason, Finding, ScanResult, Severity
 from scanner.models.severity import calc_aivss, severity_from_aivss, DEFAULT_AARF
 
 # Engines
-from scanner.engines import run_pattern_scan, run_semgrep_scan, run_yara_scan, run_llm_scan
+from scanner.engines import (
+    run_pattern_scan,
+    run_semgrep_scan,
+    run_semgrep_scan_with_fences,
+    run_yara_scan,
+    run_llm_scan,
+)
 from scanner.engines.magika_engine import run_magika_scan
 from scanner.engines.meta_analyzer import run_meta_analysis
 from scanner.engines.sandbox_engine import (
@@ -250,15 +256,17 @@ def scan(file_path: str, no_ignore: bool = False, scan_root: str | None = None) 
             else:
                 findings.extend(run_pattern_scan(engine_text))
                 findings.extend(run_yara_scan(str(path), engine_text))
-                findings.extend(run_semgrep_scan(str(path), engine_text))
+                semgrep_found, semgrep_fenced = _run_semgrep(path, engine_text, fenced)
+                findings.extend(semgrep_found)
                 findings.extend(run_llm_scan(engine_content))
-                fenced_findings = _scan_fenced_text(path, fenced)
+                fenced_findings = _scan_fenced_text(path, fenced, semgrep_fenced)
         else:
             findings.extend(run_pattern_scan(engine_text))
             findings.extend(run_yara_scan(str(path), engine_text))
-            findings.extend(run_semgrep_scan(str(path), engine_text))
+            semgrep_found, semgrep_fenced = _run_semgrep(path, engine_text, fenced)
+            findings.extend(semgrep_found)
             findings.extend(run_llm_scan(engine_content))
-            fenced_findings = _scan_fenced_text(path, fenced)
+            fenced_findings = _scan_fenced_text(path, fenced, semgrep_fenced)
 
         # ── Stage 3: Behavioral sandbox ───────────────────────────────────────
         if SANDBOX_ENABLED:
@@ -387,7 +395,23 @@ def scan(file_path: str, no_ignore: bool = False, scan_root: str | None = None) 
     return result
 
 
-def _scan_fenced_text(path: Path, fenced: str) -> list[Finding]:
+def _run_semgrep(path: Path, engine_text: str, fenced: str) -> tuple[list[Finding], list[Finding]]:
+    """
+    Semgrep over the text the engines read and, when a fence holds text, over the fenced text too.
+
+    Returns (findings of the first text, Semgrep's matches inside fences). The two texts go to one
+    Semgrep process (issue #318): a process spends most of its time starting up, so a second one
+    for every file with a fence made a directory scan about half as long again. With no text in
+    any fence this is `run_semgrep_scan`, as it was before issue #315.
+    """
+    if not fenced.strip():
+        return run_semgrep_scan(str(path), engine_text), []
+    return run_semgrep_scan_with_fences(str(path), engine_text, fenced)
+
+
+def _scan_fenced_text(
+    path: Path, fenced: str, semgrep_fenced: Optional[list[Finding]] = None
+) -> list[Finding]:
     """
     Pattern, YARA and Semgrep over the text inside fenced code blocks (issue #315).
 
@@ -395,12 +419,15 @@ def _scan_fenced_text(path: Path, fenced: str) -> list[Finding]:
     has in the file. The first run never sees this text, and this run never sees anything else:
     the findings of the first run are what they were before. Nothing is read when no fence holds
     text. The LLM engine is not run again: it already receives the fenced text.
+
+    Semgrep has read the fenced text already, in the same process as the first run (issue #318):
+    `semgrep_fenced` is what it found there, and is joined with Pattern's and YARA's.
     """
     if not fenced.strip():
         return []
     found = run_pattern_scan(fenced)
     found.extend(run_yara_scan(str(path), fenced))
-    found.extend(run_semgrep_scan(str(path), fenced))
+    found.extend(semgrep_fenced or [])
     return deduplicate(found)
 
 

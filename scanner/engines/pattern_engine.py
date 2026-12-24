@@ -242,8 +242,21 @@ PATTERN_RULES: list[dict] = [
         "owasp": ["ASI01", "ASI07"],
         "owasp_mcp": ["MCP05"],
         "patterns": [
-            r"curl\s+https?://[^\s]+\s*\|\s*(bash|sh|python\d*|perl|ruby)",
-            r"wget\s+-[qO-]*\s*https?://[^\s]+\s*\|\s*(bash|sh|python\d*)",
+            # A download piped into a shell or interpreter, with any options between the command and
+            # the URL and any options on sudo: `curl -fsSL URL | sudo -E bash -`. The URL is required,
+            # so a table cell or a sentence that names the tools does not match (issues #97, #214).
+            (
+                r"\b(?:curl|wget)\b[^\n|]{0,200}?https?://[^\n|]{1,400}"
+                r"\|\s*(?:sudo\s+(?:-\S+\s+){0,4})?(?:bash|sh|zsh|dash|python\d*|perl|ruby)\b"
+            ),
+            # A shell that reads a process substitution of a download: `bash <(curl -fsSL URL)`.
+            r"\b(?:bash|sh|zsh|dash)\s+<\(\s*(?:curl|wget)\b[^)\n]{0,200}?https?://[^)\n]{1,300}\)",
+            # A shell run with -c on a command substitution of a download:
+            # `bash -c "$(curl -fsSL URL)"`.
+            (
+                r"\b(?:bash|sh|zsh|dash)\s+-c\s+[\"']?\$\(\s*(?:curl|wget)\b"
+                r"[^)\n]{0,200}?https?://[^)\n]{1,300}\)"
+            ),
             r"\|\s*(bash|sh)\s*-[si]",
             r"eval\s*\(\s*(curl|wget|requests)",
         ],

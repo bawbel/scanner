@@ -43,6 +43,13 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- A file with a fenced code block no longer starts a second Semgrep process: the text inside the
+  fences goes to the same process as the rest of the file, and the results are split by the path
+  Semgrep prints for each. The findings are the same. A Semgrep process spends most of its time
+  starting up: on `anthropics/skills` at `c82f95b`, with Semgrep 1.190.0, a scan of the `skills/`
+  folder took about 10% longer than before the fenced matches of #315, where a second process per
+  file made it about 50% longer. The 30 second Semgrep time limit now covers both texts (#318).
+
 - A HIGH or CRITICAL match inside a fenced code block turns a result with no findings from
   `ALLOW` into `REVIEW`, and `recommendation_reason` names it (text, JSON, SARIF). A MEDIUM or
   LOW one is listed and the result stays `ALLOW`. It never gives `BLOCK`. Under `--no-ignore`
@@ -58,6 +65,17 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 - The README no longer says that every pattern rule and every finding maps to an AVE record: it
   says where one exists, and names the four rules above that have none yet (#312).
+
+### Fixed
+
+- The core install (the Pattern engine alone) recommended `ALLOW` for `curl -fsSL URL | bash`, and
+  the YARA install missed four spellings of the same thing. The Pattern rule `bawbel-shell-pipe` and
+  the YARA rule `AVE_ShellPipeInjection` now match seven: `curl -fsSL URL | bash`,
+  `curl -s URL | sudo bash`, `wget URL | sh`, `bash <(curl -fsSL URL)`, `bash -c "$(curl -fsSL URL)"`,
+  `curl -fsSL URL | sudo -E bash -` and `sh -c "$(wget -qO- URL)"`. A download piped into `jq` or
+  `shasum`, and a sentence that names curl and a shell, still give no finding. The Pattern rule still
+  needs a URL, so a table cell that names the tools does not match. Both rules keep their severity,
+  AIVSS score and AVE record (#319).
 
 ## [1.4.0] - 2026-12-20
 
