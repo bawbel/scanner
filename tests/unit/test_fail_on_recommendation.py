@@ -269,13 +269,68 @@ def test_sarif_output_is_still_one_document(files):
     assert json.loads(proc.stdout)["version"] == "2.1.0"
 
 
-def test_a_directory_with_nothing_to_scan_exits_0_with_or_without_the_flag(tmp_path):
-    """Stated in the README: there is no result to test, so the gate has nothing to fail."""
-    (tmp_path / "only_a_script.py").write_text("print('hi')\n", encoding="utf-8")
-    assert bawbel(tmp_path, "scan", ".").returncode == 0
-    proc = bawbel(tmp_path, "scan", ".", "--fail-on-recommendation", "review")
-    assert proc.returncode == 0
-    assert "No scannable files found" in proc.stdout
+# A scan that finds nothing it can scan has no result to test. Under the flag it is not a pass: a gate
+# cannot pass a scan that read nothing. Without the flag it stays exit 0, as it always was.
+
+NOTHING_TO_SCAN = {
+    "an empty folder": {},
+    "a folder with only a .py file": {"only_a_script.py": "print('hi')\n"},
+}
+
+
+def make_folder(tmp_path, content):
+    for name, text in content.items():
+        (tmp_path / name).write_text(text, encoding="utf-8")
+    return tmp_path
+
+
+@pytest.mark.parametrize("level", ["review", "block"])
+@pytest.mark.parametrize("content", NOTHING_TO_SCAN.values(), ids=NOTHING_TO_SCAN.keys())
+def test_a_scan_that_finds_nothing_it_can_scan_exits_4_under_the_flag(tmp_path, content, level):
+    folder = make_folder(tmp_path, content)
+    proc = bawbel(folder, "scan", ".", "--fail-on-recommendation", level)
+    assert proc.returncode == 4
+    assert "No scannable files found" in proc.stdout  # still said, as before
+    assert f"--fail-on-recommendation {level}" in proc.stderr
+    assert "nothing it can scan" in proc.stderr
+
+
+@pytest.mark.parametrize("content", NOTHING_TO_SCAN.values(), ids=NOTHING_TO_SCAN.keys())
+def test_without_the_flag_a_scan_that_finds_nothing_still_exits_0(tmp_path, content):
+    folder = make_folder(tmp_path, content)
+    for args in ((), ("--fail-on-severity", "high"), ("--require-engines", "pattern")):
+        proc = bawbel(folder, "scan", ".", *args)
+        assert proc.returncode == 0, args
+        assert "--fail-on-recommendation" not in proc.stderr
+
+
+def test_a_script_next_to_a_file_that_can_be_scanned_is_judged_by_its_recommendation(tmp_path):
+    """Not 'nothing to scan': the .md is scanned, and the unread .py makes its result REVIEW (issue #310)."""
+    make_folder(tmp_path, {"only_a_script.py": "print('hi')\n"})
+    (tmp_path / "clean.md").write_text(CLEAN, encoding="utf-8")
+    review = bawbel(tmp_path, "scan", ".", "--fail-on-recommendation", "review")
+    assert review.returncode == 4
+    assert "clean.md: REVIEW" in review.stderr
+    assert "nothing it can scan" not in review.stderr
+    assert "No scannable files found" not in review.stdout
+    assert bawbel(tmp_path, "scan", ".", "--fail-on-recommendation", "block").returncode == 0
+
+
+def test_a_path_that_is_one_file_that_can_be_scanned_is_not_nothing_to_scan(files):
+    assert bawbel(files, "scan", "clean.md", "--fail-on-recommendation", "review").returncode == 0
+
+
+@pytest.mark.parametrize("content", NOTHING_TO_SCAN.values(), ids=NOTHING_TO_SCAN.keys())
+def test_in_process_nothing_to_scan_exits_4_under_the_flag_and_0_without_it(
+    tmp_path, monkeypatch, content
+):
+    make_folder(tmp_path, content)
+    monkeypatch.chdir(tmp_path)
+    assert invoke(".").exit_code == 0
+    for level in ("review", "block"):
+        result = invoke(".", "--fail-on-recommendation", level)
+        assert result.exit_code == 4, level
+        assert f"nothing it can scan, which fails --fail-on-recommendation {level}" in result.output
 
 
 # ── Usage errors ───────────────────────────────────────────────────────────────
@@ -440,6 +495,18 @@ def test_the_readme_documents_exit_4_and_the_flag():
     assert (
         "--fail-on-recommendation" in README.read_text(encoding="utf-8").split("## Exit codes")[0]
     )
+
+
+def test_the_docs_say_that_a_scan_with_nothing_to_scan_exits_4_under_the_flag():
+    section = exit_code_section()
+    assert "nothing could be scanned" in section
+    bullet = [line for line in section.splitlines() if "No scannable files found" in line]
+    assert bullet, "the README does not mention the line `No scannable files found`"
+    assert (
+        "exits `0`" in bullet[0] and "exits `4`" in bullet[0]
+    ), "both the exit 0 and the exit 4 are stated"
+    for guide in (CICD_GUIDE, REPO_ROOT / "docs/guides/getting-started.md"):
+        assert "nothing could be scanned" in guide.read_text(encoding="utf-8"), guide.name
 
 
 def test_the_readme_has_a_pipeline_example_that_uses_the_flag():
