@@ -301,6 +301,46 @@ def test_both_temporary_files_are_gone_after_a_failure(tmp_path, monkeypatch):
         assert not Path(target).exists(), f"{target} was left behind"
 
 
+def test_a_temporary_file_that_was_created_but_not_written_is_removed(tmp_path, monkeypatch):
+    scratch = tmp_path / "scratch"
+    scratch.mkdir()
+    monkeypatch.setattr(tempfile, "tempdir", str(scratch))
+    real = Path.write_text
+
+    def refuse(self, *args, **kwargs):
+        if self.name.startswith("bawbel_"):
+            raise OSError("no space left on device")
+        return real(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "write_text", refuse)
+    fake = StandInSemgrep()
+    monkeypatch.setattr(semgrep_engine, "run_subprocess", fake)
+    path = tmp_path / "SKILL.md"
+    path.write_text(FENCED_FILE, encoding="utf-8")
+
+    first, second = semgrep_engine.run_semgrep_scan_with_fences(
+        str(path), strip_code_fences(FENCED_FILE), fenced_code_text(FENCED_FILE)
+    )
+    assert fake.calls[0]["targets"] == [str(path)]  # neither file could be written: the original
+    # The original file, fences and all, was scanned as the first text, as before issue #318.
+    assert {f.rule_id for f in first} == {"ave-goal-override", "ave-shell-injection-pattern"}
+    assert second == []
+    assert list(scratch.iterdir()) == [], "a file that could not be written was left behind"
+
+
+def test_an_error_reported_next_to_output_is_an_engine_error_and_nothing_raises(
+    tmp_path, monkeypatch
+):
+    fake = StandInSemgrep(outcome=("{}", "E012: semgrep wrote to its error stream"))
+    monkeypatch.setattr(semgrep_engine, "run_subprocess", fake)
+    result, _ = scan_text(tmp_path, FENCED_FILE)
+
+    assert len(fake.calls) == 1
+    degraded = [d for d in result.engines_degraded if d.engine == "semgrep"]
+    assert len(degraded) == 1 and degraded[0].reason == DegradedReason.ENGINE_ERROR
+    assert semgrep_only(result.findings) == [] and semgrep_only(code_block(result)) == []
+
+
 def flaky_mkstemp(monkeypatch, fail_on: int):
     real = tempfile.mkstemp
     count = {"n": 0}

@@ -50,6 +50,13 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 - The README no longer says that every pattern rule and every finding maps to an AVE record: it
   says where one exists, and names the four rules above that have none yet (#312).
 
+- A file with a fenced code block no longer starts a second Semgrep process: the text inside the
+  fences goes to the same process as the rest of the file, and the results are split by the path
+  Semgrep prints for each. The findings are the same. A Semgrep process spends most of its time
+  starting up: on `anthropics/skills` at `c82f95b`, with Semgrep 1.190.0, a scan of the `skills/`
+  folder took about 10% longer than before the fenced matches of #315, where a second process per
+  file made it about 50% longer. The 30 second Semgrep time limit now covers both texts (#318).
+
 ## [1.4.0] - 2026-12-20
 
 Measured on `anthropics/skills` at `c82f95b` (the `skills/` folder, `yara` extra): bawbel 1.3.0 reports HIGH or CRITICAL findings in 19 skill folders (132 findings); this release reports them in 3 skill folders (29 findings).
