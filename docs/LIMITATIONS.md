@@ -64,6 +64,18 @@ They never run the component.
   remote instruction that is fetched later, is not part of the scan. Changes after the scan are
   not seen. `bawbel pin` stores a SHA-256 hash of each skill file and MCP manifest and
   `bawbel check-pins` reports drift, which covers those files and not what they link to.
+- **The text inside a fenced code block is read apart from the rest of the file.** A match
+  inside a fence is listed in `suppressed_findings` and is not counted (see
+  [False Positive Reduction](guides/false-positive-reduction.md)). The engines read the file with
+  the fences blanked, and then the fences alone, so a rule that needs text from both sides of a
+  fence boundary matches in neither run. The YARA rule `AVE_MetamorphicPayload_ExternalFetch` is
+  one: `any of ($fetch*) and any of ($site*)`. With `raw.githubusercontent.com` in a sentence and
+  `requests.get(` in a fence below it, a scan gives no finding and lists nothing, while
+  `--no-ignore`, which reads the file whole, reports it. This is pinned by
+  `test_a_yara_rule_that_needs_text_from_inside_and_outside_a_fence_matches_in_neither_run` in
+  [`tests/unit/test_fenced_matches.py`](../tests/unit/test_fenced_matches.py). The fence is what
+  the scanner's two expressions say it is, not what Markdown says: a fence that is never closed
+  is not a fence, and its text is scanned as ordinary text.
 
 ---
 
@@ -123,6 +135,16 @@ of these others" and flagged a file that held only the first word: `AVE_A2AInjec
 `AVE_MemoryPoisoning`, `AVE_HistoryInjection`, `AVE_ContextManipulation` and `AVE_EnvManipulation`.
 All five are repaired and now need both words (for `AVE_MemoryPoisoning`, within 60 characters of each other). Other YARA rules list a single word as one of several
 alternatives, and one such word is enough. This is tracked as SCAN-75.
+
+**The four bundled-script rules read one line.** `bawbel-action-required-run`,
+`bawbel-run-script-on-install`, `bawbel-bang-line-skill-script` and `bawbel-script-probe-agent-dirs`
+match text on a single line. A key, a sentence or a path split over two lines is not matched, for
+example the same script named under `.agents` on one line and under `.claude` on the next for
+`bawbel-script-probe-agent-dirs`. This is pinned by
+`test_a_path_split_over_two_lines_is_a_known_miss_of_a_rule_that_reads_one_line` and
+`test_the_other_three_rules_do_not_match_a_line_that_is_split_in_two` in
+[`tests/unit/engines/test_pattern_bundled_script_rules.py`](../tests/unit/engines/test_pattern_bundled_script_rules.py).
+The rules do not read the script either.
 
 **Some Semgrep rules do not fire.** Semgrep reads several `pattern-regex` entries under `patterns:`
 as "all of them must match". Rules written that way did not fire on any text that was tried,

@@ -6,10 +6,11 @@ from the lists the exit code and the risk score already use (`findings` and `tox
 a suppressed or accepted finding changes it exactly as it changes them.
 
     ALLOW   no findings, no toxic flows, and no engine that failed or was required and did not run,
-            and no executable file left unread by a directory scan
+            no executable file left unread by a directory scan, and no HIGH or CRITICAL match
+            inside a fenced code block
     REVIEW  findings or toxic flows present, none blocking; or nothing found but an engine failed
             or an engine named in --require-engines did not run, or a directory scan left an
-            executable file unread
+            executable file unread, or a HIGH or CRITICAL match sits inside a fenced code block
     BLOCK   a finding at or above the --fail-on-severity threshold, or a CRITICAL toxic flow
     None    the scan failed, or the command did not compute one
 
@@ -37,6 +38,12 @@ unread, the result is REVIEW and says which file (issue #310). The unread files 
 those it did not name. Files in .git or a virtual environment, and files a .bawbelignore matched,
 are not counted. ALLOW still says nothing about what no engine looked at, such as a file type the
 collector does not list that is not an executable type.
+
+A match inside a fenced code block is listed in `suppressed_findings` with a reason that starts
+with "code_block", and is not counted (issue #315). When the result has nothing else, a HIGH or
+CRITICAL one makes it REVIEW, with the match named in the reason. A MEDIUM or LOW one is listed and
+the result stays ALLOW. It never makes BLOCK. A match that a person ignored or accepted keeps its
+own reason and does not count here. Under --no-ignore a fenced match is an ordinary finding.
 
 This module is internal. It is not exported from `scanner` or `scanner.core`, has no `__all__`,
 and is not part of the documented API. A consumer reads `recommendation` from the JSON output.
@@ -72,7 +79,10 @@ FAILED_REASONS = (
 
 _CRITICAL = "CRITICAL"
 
-# The most unread files the reason names; the rest are counted ("and 4 more").
+# The severities of a fenced match that make a result with nothing else REVIEW.
+_FENCED_SEVERITIES = ("HIGH", "CRITICAL")
+
+# The most files or matches the reason names; the rest are counted ("and 4 more").
 REASON_NAMED_FILES = 3
 
 
@@ -104,17 +114,64 @@ def _printable(name: str) -> str:
     return "".join("?" if ord(ch) < 32 or ord(ch) == 127 else ch for ch in str(name))
 
 
-def _unread_reason(names: list[str], total: int) -> str:
-    """The sentence that says why a result with no findings is REVIEW."""
-    shown = [_printable(name) for name in names[:REASON_NAMED_FILES]]
+def _listed(shown: list[str], total: int) -> str:
+    """The names a reason gives, then "and N more" for the ones it does not name."""
     listed = ", ".join(shown)
     if total > len(shown):
         listed += (", " if shown else "") + Info.RECOMMENDATION_REASON_MORE.format(
             more=total - len(shown)
         )
+    return listed
+
+
+def _unread_reason(names: list[str], total: int) -> str:
+    """The clause that says an executable file was not read."""
+    listed = _listed([_printable(name) for name in names[:REASON_NAMED_FILES]], total)
     if total == 1:
         return Info.RECOMMENDATION_REASON_UNREAD_ONE.format(names=listed)
     return Info.RECOMMENDATION_REASON_UNREAD_MANY.format(count=total, names=listed)
+
+
+def fenced_matches(result) -> list:
+    """
+    The HIGH and CRITICAL matches inside a fenced code block that this scan listed and did not
+    count (issue #315): worst first, then by line, a match with no line last.
+
+    They are the suppressed findings whose reason starts with "code_block". A fenced match that a
+    person ignored or accepted has that person's reason, so it is not one of them.
+    """
+    prefix = Info.SUPPRESSION_CODE_BLOCK_PREFIX
+    found = [
+        f
+        for f in getattr(result, "suppressed_findings", None) or ()
+        if str(f.suppression_reason or "").startswith(prefix)
+        and _value(f.severity) in _FENCED_SEVERITIES
+    ]
+    found.sort(
+        key=lambda f: (
+            -SEVERITY_SCORES.get(_value(f.severity), 0),
+            f.line is None,
+            f.line or 0,
+            str(f.rule_id),
+        )
+    )
+    return found
+
+
+def _match_label(finding) -> str:
+    """A fenced match as the reason names it: the rule, and its line when it has one."""
+    rule = _printable(finding.rule_id)
+    return f"{rule} (line {finding.line})" if finding.line else rule
+
+
+def _fenced_reason(matches: list) -> str:
+    """The clause that says a HIGH or CRITICAL match inside a fenced code block was not counted."""
+    listed = _listed([_match_label(f) for f in matches[:REASON_NAMED_FILES]], len(matches))
+    if len(matches) == 1:
+        return Info.RECOMMENDATION_REASON_FENCED_ONE.format(
+            severity=_value(matches[0].severity), matches=listed
+        )
+    return Info.RECOMMENDATION_REASON_FENCED_MANY.format(count=len(matches), matches=listed)
 
 
 def recommend_with_reason(
@@ -126,13 +183,16 @@ def recommend_with_reason(
     What this scan result recommends, and why when the cause is an unread executable file.
 
     What: (recommendation, reason). The reason is a sentence, and is set only when the result is
-          REVIEW because nothing was found and a directory scan left an executable file unread.
-          It is None for every other recommendation and every other cause of REVIEW.
-    Why:  ALLOW on a skill that holds a script nothing read says less than the reader assumes.
+          REVIEW because nothing was found and either a directory scan left an executable file
+          unread or a HIGH or CRITICAL match sits inside a fenced code block. It names both when
+          both are so. It is None for every other recommendation and every other cause of REVIEW.
+    Why:  ALLOW on a skill that holds a script nothing read, or a command that only a fence hid
+          from the engines, says less than the reader assumes.
     How:  BLOCK if a finding scores at or above the threshold (the exit code 2 test) or a toxic
           flow is CRITICAL. Otherwise REVIEW if anything is present, an engine failed, or an
           engine named in `required_engines` did not run. Otherwise REVIEW, with the reason, if
-          `result.coverage` lists an executable file that was not read. Else ALLOW.
+          `result.suppressed_findings` lists a HIGH or CRITICAL match inside a fenced code block,
+          or `result.coverage` lists an executable file that was not read. Else ALLOW.
 
     Args:
         result: a ScanResult (anything with .error, .findings and .toxic_flows; .engines_degraded
@@ -160,9 +220,15 @@ def recommend_with_reason(
     for degraded in getattr(result, "engines_degraded", None) or ():
         if degraded.reason in FAILED_REASONS or degraded.engine in required:
             return REVIEW, None
+    clauses: list[str] = []
+    matches = fenced_matches(result)
+    if matches:
+        clauses.append(_fenced_reason(matches))
     names, total = unread_executables(getattr(result, "coverage", None))
     if total:
-        return REVIEW, _unread_reason(names, total)
+        clauses.append(_unread_reason(names, total))
+    if clauses:
+        return REVIEW, Info.RECOMMENDATION_REASON_LEAD + "; ".join(clauses)
     return ALLOW, None
 
 

@@ -16,7 +16,7 @@ trail.
 
 | Layer | What triggers it |
 |---|---|
-| FP-1 Code fence stripping | Content inside `` ``` `` or `~~~` blocks |
+| FP-1 Code fence stripping | Content inside `` ``` `` or `~~~` blocks. A match there is listed in `suppressed_findings` with a `code_block` reason, and a HIGH or CRITICAL one makes `REVIEW` |
 | FP-2 Negation context | Line preceded by "Never do this:", "Bad example:", "Do not:", "Warning:", "Avoid:" |
 | FP-3 Confidence scoring | `docs/`, `examples/`, `tests/` paths; table rows; headings; short matches |
 | FP-4 Meta-analyzer | Medium-confidence findings (0.35-0.80) reviewed by LLM when configured |

@@ -69,7 +69,7 @@ run_yara_scan(
 | Parameter | Type | Description |
 |---|---|---|
 | `file_path` | `str` | Path to the file to scan |
-| `stripped_content` | `str \| None` | Pre-processed content with code fences blanked. When provided, YARA scans this instead of the raw file. Line numbers still map to the original. |
+| `stripped_content` | `str \| None` | Pre-processed content. `scan()` passes the file with code fences blanked, and then, when a fence holds text, the text inside the fences with everything else blanked. When provided, YARA scans this instead of the raw file. Line numbers still map to the original. |
 
 ```python
 from scanner.engines.yara_engine import run_yara_scan
@@ -99,6 +99,25 @@ from scanner.engines.semgrep_engine import run_semgrep_scan
 findings = run_semgrep_scan("/path/to/skill.md")
 # Returns [] silently if semgrep CLI is not installed
 ```
+
+`scan()` calls a second function when a closed code fence holds text, so that the text inside the
+fences is read by the same Semgrep process as the rest of the file:
+
+```python
+run_semgrep_scan_with_fences(
+    file_path: str,
+    stripped_content: str,
+    fenced_content: str,
+) -> tuple[list[Finding], list[Finding]]
+```
+
+It writes both texts to temporary files, names both in one `semgrep` invocation, and gives each
+result to the text whose file its `path` names. The first list is what `run_semgrep_scan(file_path,
+stripped_content)` returns. The second list is the matches inside the fences, at the line they have
+in the file; `scan()` lists them in `suppressed_findings` (see
+[False Positive Reduction](../guides/false-positive-reduction.md)). A result whose path is neither
+file stays in the first list. If Semgrep is not installed, times out or fails, both lists are empty
+and the failure is reported once, for the engine. The 30 second time limit covers both texts.
 
 ---
 
