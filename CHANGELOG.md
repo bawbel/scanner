@@ -50,6 +50,17 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 - The README no longer says that every pattern rule and every finding maps to an AVE record: it
   says where one exists, and names the four rules above that have none yet (#312).
 
+### Fixed
+
+- The core install (the Pattern engine alone) recommended `ALLOW` for `curl -fsSL URL | bash`, and
+  the YARA install missed four spellings of the same thing. The Pattern rule `bawbel-shell-pipe` and
+  the YARA rule `AVE_ShellPipeInjection` now match seven: `curl -fsSL URL | bash`,
+  `curl -s URL | sudo bash`, `wget URL | sh`, `bash <(curl -fsSL URL)`, `bash -c "$(curl -fsSL URL)"`,
+  `curl -fsSL URL | sudo -E bash -` and `sh -c "$(wget -qO- URL)"`. A download piped into `jq` or
+  `shasum`, and a sentence that names curl and a shell, still give no finding. The Pattern rule still
+  needs a URL, so a table cell that names the tools does not match. Both rules keep their severity,
+  AIVSS score and AVE record (#319).
+
 ## [1.4.0] - 2026-12-20
 
 Measured on `anthropics/skills` at `c82f95b` (the `skills/` folder, `yara` extra): bawbel 1.3.0 reports HIGH or CRITICAL findings in 19 skill folders (132 findings); this release reports them in 3 skill folders (29 findings).
