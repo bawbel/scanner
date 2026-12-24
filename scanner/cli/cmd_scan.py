@@ -191,7 +191,8 @@ def _say_which_results_fail(failing: list, total: int, level: str) -> None:
     default=None,
     help=(
         f"Exit code {EXIT_CODE_RECOMMENDATION} if a result is REVIEW or BLOCK (review) or BLOCK (block). "
-        "A file that could not be scanned counts for both. Exit 2 and 3 come first."
+        "A file that could not be scanned, and a scan that finds nothing it can scan, count for both. "
+        "Exit 2 and 3 come first."
     ),
 )
 @click.option("--recursive", "-r", is_flag=True, help="Scan directory recursively")
@@ -255,6 +256,13 @@ def scan_cmd(  # noqa: PLR0913
         console.print("[yellow]No scannable files found.[/]")
         if fmt == "text":
             print_not_scanned(coverage)
+        # No result to test. With the gate it is not a pass: a gate cannot pass a scan that read nothing.
+        if fail_on_recommendation:
+            click.echo(
+                Info.RECOMMENDATION_GATE_NOTHING_SCANNED.format(level=fail_on_recommendation),
+                err=True,
+            )
+            sys.exit(EXIT_CODE_RECOMMENDATION)
         sys.exit(0)
 
     results = []

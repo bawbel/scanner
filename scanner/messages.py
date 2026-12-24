@@ -145,6 +145,9 @@ class Info:
     RECOMMENDATION_GATE_RESULT = "bawbel:   {name}: {recommendation}"
     RECOMMENDATION_GATE_NOT_SCANNED = "bawbel:   {name}: could not be scanned ({code})"
     RECOMMENDATION_GATE_MORE = "bawbel:   and {more} more"
+    RECOMMENDATION_GATE_NOTHING_SCANNED = (
+        "bawbel: found nothing it can scan, which fails --fail-on-recommendation {level}"
+    )
     RECOMMENDATION_GATE_WATCH = (
         "--fail-on-recommendation has no effect with --watch, which does not exit on a result"
     )
