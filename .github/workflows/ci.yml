@@ -204,3 +204,59 @@ jobs:
       # fails when a rule or the README changes, not when AVE publishes a record.
       - name: README counts match the corpus and the rule files
         run: python scripts/sync_record_counts.py --check
+
+  # ── AVE ids resolve ────────────────────────────────────────────────────────
+  # Every AVE id that `bawbel scan` writes for the golden fixture, as JSON and as SARIF, must
+  # resolve to an active record in the pinned AVE v1.3.0 snapshot. The checker is the one in
+  # probityai/agent-evidence-vectors, run from a pinned commit. It reads the two files it is
+  # given and fetches nothing. Exit 3 (the output carries no AVE id) is a failure, not a pass.
+  ave-ids:
+    name: AVE Ids Resolve
+    runs-on: ubuntu-latest
+    env:
+      RESOLVER: aev/corpora/vectors-ave-id-resolution
+      # SHA-256 of snapshots/v1.3.0/ave-records.json; the checker refuses any other bytes (exit 2).
+      SNAPSHOT_SHA256: 7d3284314f7ea19af096df2b20e9d715b628a398cf88391d97be90a1ae074e74
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install scanner
+        run: |
+          pip install --upgrade pip
+          pip install -e ".[yara]"
+
+      # Pinned to a full commit: main of probityai/agent-evidence-vectors on 2026-12-18. To move
+      # the pin, change the commit and read resolve_ids.py at the new one first.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: probityai/agent-evidence-vectors
+          ref: 1f438735102f982f982f92b546959ffcb4036800
+          path: aev
+          persist-credentials: false
+          sparse-checkout: corpora/vectors-ave-id-resolution
+
+      - name: Scan the golden fixture as JSON and as SARIF
+        id: scan
+        run: |
+          f=tests/fixtures/skills/malicious/malicious_skill.md
+          bawbel scan "$f" --format json > "$RUNNER_TEMP/scan.json"
+          bawbel scan "$f" --format sarif > "$RUNNER_TEMP/scan.sarif"
+
+      - name: Every id in the JSON output resolves
+        run: |
+          python3 -I "$RESOLVER/resolve_ids.py" "$RUNNER_TEMP/scan.json" \
+            --snapshot "$RESOLVER/snapshots/v1.3.0/ave-records.json" \
+            --sha256 "$SNAPSHOT_SHA256"
+
+      # Runs even when the JSON step failed, so one run reports both formats.
+      - name: Every id in the SARIF output resolves
+        if: ${{ !cancelled() && steps.scan.outcome == 'success' }}
+        run: |
+          python3 -I "$RESOLVER/resolve_ids.py" "$RUNNER_TEMP/scan.sarif" \
+            --snapshot "$RESOLVER/snapshots/v1.3.0/ave-records.json" \
+            --sha256 "$SNAPSHOT_SHA256"
