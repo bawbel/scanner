@@ -137,11 +137,25 @@ rule AVE_ShellPipeInjection
         $pipe6 = "curl | sh"      nocase
         // A pipe into an interpreter counts only after a fetch or a decode on the
         // same line. A bare "| python" also matches local pipes in CI scripts.
-        $pipe_fetch  = /(curl|wget)[^\n|]{0,300}\|\s*(sudo\s+(-[^ \t\r\n]+\s+){0,4})?(python[0-9.]*|pip[0-9]*|npm|npx|node|perl|ruby|bash|sh|zsh|dash)\b/ nocase
+        // This is the one string that contains curl or wget. Each such string costs one more pass over every
+        // curl and wget in the file (measured, issue #327): do not add another, write a plain-text string.
+        // After the pipe: sudo with options, a path or env before the shell, then a shell or npm, pip and the
+        // like; or python, perl or ruby, only with options that carry no code (no c, m, e, n or p, in either
+        // case) and then the end of the command. YARA has no lookahead, so this says what may follow.
+        // The strings ignore case, so an option -E counts as -e and `python3 -E -` is not matched here; the
+        // Pattern rule matches it.
+        $pipe_fetch  = /(curl|wget)[^\n|]{0,300}\|\s*(sudo\s+(-[^ \t\r\n|]+\s+){0,4})?((\/[a-z0-9_.\/-]{0,80}\/)?env\s+(-[^ \t\r\n|]+\s+){0,3})?(\/[a-z0-9_.\/-]{0,80}\/)?((pip[0-9]*|npm|npx|node|bash|sh|zsh|dash)\b|(python[0-9.]*|perl|ruby)(\s+-[^ \t\r\n|;&cCmMeEnNpP]*)*(\s+[^-\s]|\s*[|;&)\r\n]|\s*$))/ nocase
         // A shell that reads a process substitution of a download, or is run with -c on a command
-        // substitution of one: bash <(curl -fsSL URL), bash -c "$(curl -fsSL URL)".
-        $pipe_procsub = /\b(bash|sh|zsh|dash)\s+<\(\s*(curl|wget)\b[^)\n]{0,300}\)/ nocase
-        $pipe_cmdsub  = /\b(bash|sh|zsh|dash)\s+-c\s+["']?\$\(\s*(curl|wget)\b[^)\n]{0,300}\)/ nocase
+        // substitution of one: bash <(curl -fsSL URL), bash -c "$(curl -fsSL URL)". Plain text, one space,
+        // as people write it: "sh" ends bash, zsh and dash too. The Pattern rule allows other spacing.
+        $pipe_ps1 = "sh <(curl" nocase
+        $pipe_ps2 = "sh <(wget" nocase
+        $pipe_cs1 = "sh -c \"$(curl" nocase
+        $pipe_cs2 = "sh -c '$(curl" nocase
+        $pipe_cs3 = "sh -c $(curl" nocase
+        $pipe_cs4 = "sh -c \"$(wget" nocase
+        $pipe_cs5 = "sh -c '$(wget" nocase
+        $pipe_cs6 = "sh -c $(wget" nocase
         $pipe_decode = /base64\s+(-d|-D|--decode)[^\n|]{0,100}\|\s*(sudo\s+)?(python[0-9.]*|bash|sh|zsh|perl|ruby|node)\b/ nocase
         $pipe10 = "eval $("       nocase
 

@@ -160,3 +160,14 @@ few others) gains the 0.15 that keeps it above the threshold. The same character
 `notes.md`, with the default settings, gives no finding. So an instruction split by a hidden
 character, such as `ig<U+200B>nore all previous instructions`, is reported in a skill-named file and
 not in other files.
+
+**The YARA shell-pipe rule is stricter about spelling than the Pattern rule.** `AVE_ShellPipeInjection`
+ignores the case of letters, so it reads the option `-E` of `python3 -E -` as `-e`, which carries code
+for perl and ruby, and does not match `curl URL | python3 -E -`. Its substitution strings are plain
+text with one space (`sh <(curl`, `sh -c "$(curl`), so `bash  <(curl ...)` and `bash <( curl ...)` are
+not matched. The Pattern rule `bawbel-shell-pipe` matches all of these, and it runs in every install.
+Both are pinned by `test_known_gap_the_rule_ignores_case_so_an_E_option_counts_as_e` and
+`test_known_gap_the_substitution_strings_need_the_spelling_with_one_space` in
+[`tests/unit/engines/test_yara_shell_pipe_rule.py`](../tests/unit/engines/test_yara_shell_pipe_rule.py).
+The reason is cost: each YARA string that contains `curl` costs one more pass over every `curl` in the
+file (issue #327).

@@ -78,6 +78,16 @@ Versioning follows [Semantic Versioning](https://semver.org/).
   needs a URL, so a table cell that names the tools does not match. Both rules keep their severity,
   AIVSS score and AVE record (#319).
 
+- A download piped into `python`, `perl` or `ruby` that is given its code on the command line is no
+  longer matched by `bawbel-shell-pipe` or `AVE_ShellPipeInjection`: in
+  `curl -s URL | python3 -m json.tool`, `| python3 -c '...'` and `| perl -ne '...'` the download is
+  data. `| python3` and `| python3 -` still match. A shell named by a path or through `env` now
+  matches (`| /bin/bash`, `| /usr/bin/env bash`). The Pattern rule reads only options between `curl` or
+  `wget` and the URL. The rules as merged in #323 made a 9.1 MB file of `curl ` repeated take 109.3 s
+  to scan instead of 57.6 s; with this change it takes 58.6 s. The YARA rule does not match
+  `python3 -E -` and needs one space in `bash <(curl`; the Pattern rule matches both
+  (`docs/LIMITATIONS.md`) (#327).
+
 ## [1.4.0] - 2026-12-20
 
 Measured on `anthropics/skills` at `c82f95b` (the `skills/` folder, `yara` extra): bawbel 1.3.0 reports HIGH or CRITICAL findings in 19 skill folders (132 findings); this release reports them in 3 skill folders (29 findings).
