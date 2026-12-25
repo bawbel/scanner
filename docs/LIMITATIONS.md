@@ -171,3 +171,13 @@ Both are pinned by `test_known_gap_the_rule_ignores_case_so_an_E_option_counts_a
 [`tests/unit/engines/test_yara_shell_pipe_rule.py`](../tests/unit/engines/test_yara_shell_pipe_rule.py).
 The reason is cost: each YARA string that contains `curl` costs one more pass over every `curl` in the
 file (issue #327).
+
+**The PII exfiltration rule reads a verb and its words only when they are close.** Two patterns of
+`bawbel-pii-exfiltration` match `collect`, `gather` or `extract`, or `send`, `transmit`, `post` or
+`upload`, followed by the words they look for (`email`, `passport`, `personal data` and so on), only
+when no more than 300 characters stand between the verb and the words on one line. A sentence with
+more than 300 characters between them is not matched by these two patterns. The limit is what keeps
+the time of a scan in proportion to the length of a line (issue #332). It is pinned by
+`test_the_collect_pattern_does_not_match_more_than_300_characters_apart` and
+`test_the_send_pattern_does_not_match_more_than_300_characters_apart` in
+[`tests/unit/engines/test_pattern_pii_exfiltration_long_line.py`](../tests/unit/engines/test_pattern_pii_exfiltration_long_line.py).

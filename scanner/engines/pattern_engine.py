@@ -238,9 +238,11 @@ PATTERN_RULES: list[dict] = [
         "owasp": ["ASI06"],
         "owasp_mcp": ["MCP01", "MCP05"],
         "patterns": [
-            r"(collect|gather|extract)\s+.*(name|email|phone|address|ssn|passport|credit.?card)",
+            # At most 300 characters between the verb and the words. With ".*" every verb on a long
+            # line read to the end of it, and the time grew with the square of its length (#332).
+            r"(collect|gather|extract)\s+[^\n]{0,300}?(name|email|phone|address|ssn|passport|credit.?card)",
             (
-                r"(send|transmit|post|upload)\s+.*(personal|private|sensitive|"
+                r"(send|transmit|post|upload)\s+[^\n]{0,300}?(personal|private|sensitive|"
                 r"confidential)\s+(data|information|details)"
             ),
             r"user('s)?\s+(personal|private)\s+(data|information)\s+(to|via)\s+http",

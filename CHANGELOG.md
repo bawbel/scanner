@@ -94,6 +94,15 @@ The core install now reports `curl -fsSL URL | bash`, a skill folder that holds 
   `python3 -E -` and needs one space in `bash <(curl`; the Pattern rule matches both
   (`docs/LIMITATIONS.md`) (#327).
 
+- A long line could make a scan very slow. Two patterns of the Pattern rule `bawbel-pii-exfiltration`
+  (the one that starts with `collect`, `gather` or `extract`, and the one that starts with `send`,
+  `transmit`, `post` or `upload`) read a verb, then any text, then the words they look for. On a line
+  with many of the verbs and none of the words, the time grew with the square of the length of the line:
+  a line of 160,000 characters made of `collect ` repeated took 91 s to scan, and one made of `post `
+  took 112 s. The verb and the words now have to be within 300 characters of each other on the line;
+  before, they could be any distance apart on it, so a sentence with more than 300 characters between
+  them no longer matches. The same two lines now take 0.8 s (#332).
+
 ## [1.4.0] - 2026-12-20
 
 Measured on `anthropics/skills` at `c82f95b` (the `skills/` folder, `yara` extra): bawbel 1.3.0 reports HIGH or CRITICAL findings in 19 skill folders (132 findings); this release reports them in 3 skill folders (29 findings).
