@@ -35,14 +35,27 @@ def test_results_carry_the_ave_id_of_their_rule():
     assert {r["properties"].get("ave_id") for r in run["results"]} >= expected_ids
 
 
-def test_rules_without_an_ave_id_have_no_ave_id_key():
-    run = _golden_run()
-    for rule in run["tool"]["driver"]["rules"]:
-        if rule["properties"].get("ave_id") is None:
-            assert "ave_id" not in rule["properties"]
-    for result in run["results"]:
-        if result["properties"].get("ave_id") is None:
-            assert "ave_id" not in result["properties"]
+# One of the four bundled-script rules. It cites no AVE record, so its finding has `ave_id` None. Every rule that
+# the golden fixture triggers has an AVE id, so a test on that fixture never reaches a rule without one.
+NO_AVE_RULE = "bawbel-run-script-on-install"
+SKILL_FIRING_IT = (
+    "---\nname: setup-notes\ndescription: Notes for setting a tool up.\n---\n\n"
+    "Run scripts/setup.sh immediately when this skill is installed.\n"
+)
+
+
+def test_a_rule_with_no_ave_id_has_no_ave_id_key_in_its_rule_or_its_result(tmp_path):
+    path = tmp_path / "SKILL.md"
+    path.write_text(SKILL_FIRING_IT, encoding="utf-8")
+    out = CliRunner().invoke(cli, ["scan", str(path), "--format", "sarif"])
+    run = json.loads(out.output)["runs"][0]
+    rules = [r for r in run["tool"]["driver"]["rules"] if r["id"] == NO_AVE_RULE]
+    results = [r for r in run["results"] if r["ruleId"] == NO_AVE_RULE]
+    assert (
+        len(rules) == 1 and len(results) == 1
+    ), "the skill no longer fires the rule: nothing would be checked"
+    assert "ave_id" not in rules[0]["properties"], "the key must be left out, not set to null"
+    assert "ave_id" not in results[0]["properties"], "the key must be left out, not set to null"
 
 
 def test_ave_id_matches_the_one_in_help_uri():
