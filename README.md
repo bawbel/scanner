@@ -354,7 +354,7 @@ To check where a release came from, see [Verifying releases](docs/VERIFYING-RELE
 | [`bawbel/scanner:latest`](https://hub.docker.com/r/bawbel/scanner) · `1.2.3` | Pattern | Lightweight CI pipelines |
 | [`bawbel/scanner:full`](https://hub.docker.com/r/bawbel/scanner) · `1.2.3-full` | Pattern + YARA | Recommended for most users |
 
-The published images are v1.2.3. No 1.3.0 or 1.4.0 image has been pushed. For current features
+The published images are v1.2.3. No image has been pushed since. For current features
 in a container, build from source with the command below.
 
 ```bash
@@ -782,7 +782,7 @@ repos:
         name: bawbel scan
         entry: python -m scanner.bawbel_pre_commit --fail-on-severity high
         language: python
-        additional_dependencies: ["bawbel-scanner==1.4.0"]
+        additional_dependencies: ["bawbel-scanner==1.5.0"]
         files: \.(md|json|ya?ml|txt)$
 ```
 

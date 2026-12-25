@@ -6,6 +6,10 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-26
+
+The core install now reports `curl -fsSL URL | bash`, a skill folder that holds a script the scanner did not read is `REVIEW` instead of `ALLOW`, and a pipeline can fail on the recommendation. Expect more `REVIEW` results: on 128 skills from three public repositories, with the yara extra, 32 instead of 2. `BLOCK` stays 32.
+
 ### Added
 
 - `bawbel scan --fail-on-recommendation review|block`, an opt-in gate that exits `4` when a result's
