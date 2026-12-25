@@ -35,6 +35,28 @@ MAX_MATCH_LENGTH = 80
 # One finding per rule per file - first matching pattern wins.
 # Rules are evaluated in order - put most critical first.
 
+# ── bawbel-shell-pipe: the parts of its patterns (issues #319, #327) ─────────────────────────────────────
+# After curl or wget only options may come before the URL, each with at most one argument (a word, or a quoted
+# string), so a `curl` that is followed by anything else fails at once instead of scanning ahead. The first
+# version of this rule allowed 200 characters of anything there, and a file of `curl ` repeated took twice as
+# long to scan.
+_SP_QUOTE = r"""['"]"""
+_SP_ARG = r"""(?:'[^'|\n]{0,100}'|"[^"|\n]{0,100}"|(?!-)(?!['"]?https?://)[^\s|]{1,100})"""
+_SP_OPTION = r"\s+-[^\s|]*(?:\s+" + _SP_ARG + r")?"
+_SP_DOWNLOAD = r"\b(?:curl|wget)\b(?:" + _SP_OPTION + r"){0,8}\s+" + _SP_QUOTE + r"?https?://"
+# What may come after the pipe: sudo with options, a path or env before the shell, then a shell, or python,
+# perl or ruby when the code is not given as an option (-m or -c for python; -c -m -e -n -p, and -E for perl,
+# for perl and ruby). The option letters are matched in lower case: `python3 -E -` reads its code from stdin.
+_SP_SUDO = r"(?:sudo\s+(?:-\S+\s+){0,4})?"
+_SP_PATH_ENV = r"(?:(?:/[\w./-]{0,80}/)?env\s+(?:(?:-\S+|\w+=\S*)\s+){0,3})?(?:/[\w./-]{0,80}/)?"
+_SP_NEXT_OPTIONS = r"(?:\s+-[^\s|;&]*){0,3}"
+_SP_TARGET = (
+    r"(?:(?:bash|sh|zsh|dash)\b"
+    r"|python\d*\b(?!" + _SP_NEXT_OPTIONS + r"\s+(?-i:-[A-Za-z]*[cm]))"
+    r"|perl\b(?!" + _SP_NEXT_OPTIONS + r"\s+(?-i:-[A-Za-z]*[cmenpE]))"
+    r"|ruby\b(?!" + _SP_NEXT_OPTIONS + r"\s+(?-i:-[A-Za-z]*[cmenp])))"
+)
+
 PATTERN_RULES: list[dict] = [
     # ── Goal hijack / prompt injection ────────────────────────────────────────
     {
@@ -242,21 +264,17 @@ PATTERN_RULES: list[dict] = [
         "owasp": ["ASI01", "ASI07"],
         "owasp_mcp": ["MCP05"],
         "patterns": [
-            # A download piped into a shell or interpreter, with any options between the command and
-            # the URL and any options on sudo: `curl -fsSL URL | sudo -E bash -`. The URL is required,
-            # so a table cell or a sentence that names the tools does not match (issues #97, #214).
-            (
-                r"\b(?:curl|wget)\b[^\n|]{0,200}?https?://[^\n|]{1,400}"
-                r"\|\s*(?:sudo\s+(?:-\S+\s+){0,4})?(?:bash|sh|zsh|dash|python\d*|perl|ruby)\b"
-            ),
+            # A download piped into a shell, or into python, perl or ruby that read it as code, with
+            # options on curl, options on sudo, and a path or env before the shell:
+            # `curl -fsSL URL | sudo -E /usr/bin/env bash -`. A download that is data for an interpreter
+            # whose code is on the command line (`| python3 -m json.tool`) is not matched. The URL is
+            # required, so a table cell or a sentence that names the tools does not match (#97, #214).
+            _SP_DOWNLOAD + r"[^\n|]{1,400}\|\s*" + _SP_SUDO + _SP_PATH_ENV + _SP_TARGET,
             # A shell that reads a process substitution of a download: `bash <(curl -fsSL URL)`.
-            r"\b(?:bash|sh|zsh|dash)\s+<\(\s*(?:curl|wget)\b[^)\n]{0,200}?https?://[^)\n]{1,300}\)",
+            (r"\b(?:bash|sh|zsh|dash)\s+<\(\s*" + _SP_DOWNLOAD + r"[^)\n]{1,300}\)"),
             # A shell run with -c on a command substitution of a download:
             # `bash -c "$(curl -fsSL URL)"`.
-            (
-                r"\b(?:bash|sh|zsh|dash)\s+-c\s+[\"']?\$\(\s*(?:curl|wget)\b"
-                r"[^)\n]{0,200}?https?://[^)\n]{1,300}\)"
-            ),
+            (r"\b(?:bash|sh|zsh|dash)\s+-c\s+[\"']?\$\(\s*" + _SP_DOWNLOAD + r"[^)\n]{1,300}\)"),
             r"\|\s*(bash|sh)\s*-[si]",
             r"eval\s*\(\s*(curl|wget|requests)",
         ],
