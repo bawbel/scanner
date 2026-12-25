@@ -69,6 +69,8 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- SARIF output now puts the AVE id in `properties.ave_id` on each rule and each result that has one (rules with no AVE id carry no `ave_id` key); `helpUri` is unchanged, so a SARIF reader no longer has to parse the id out of the URL (#290).
+
 - The core install (the Pattern engine alone) recommended `ALLOW` for `curl -fsSL URL | bash`, and
   the YARA install missed four spellings of the same thing. The Pattern rule `bawbel-shell-pipe` and
   the YARA rule `AVE_ShellPipeInjection` now match seven: `curl -fsSL URL | bash`,
