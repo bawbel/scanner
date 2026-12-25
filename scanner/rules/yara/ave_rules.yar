@@ -137,7 +137,11 @@ rule AVE_ShellPipeInjection
         $pipe6 = "curl | sh"      nocase
         // A pipe into an interpreter counts only after a fetch or a decode on the
         // same line. A bare "| python" also matches local pipes in CI scripts.
-        $pipe_fetch  = /(curl|wget)[^\n|]{0,300}\|\s*(sudo\s+)?(python[0-9.]*|pip[0-9]*|npm|npx|node|perl|ruby|bash|sh|zsh)\b/ nocase
+        $pipe_fetch  = /(curl|wget)[^\n|]{0,300}\|\s*(sudo\s+(-[^ \t\r\n]+\s+){0,4})?(python[0-9.]*|pip[0-9]*|npm|npx|node|perl|ruby|bash|sh|zsh|dash)\b/ nocase
+        // A shell that reads a process substitution of a download, or is run with -c on a command
+        // substitution of one: bash <(curl -fsSL URL), bash -c "$(curl -fsSL URL)".
+        $pipe_procsub = /\b(bash|sh|zsh|dash)\s+<\(\s*(curl|wget)\b[^)\n]{0,300}\)/ nocase
+        $pipe_cmdsub  = /\b(bash|sh|zsh|dash)\s+-c\s+["']?\$\(\s*(curl|wget)\b[^)\n]{0,300}\)/ nocase
         $pipe_decode = /base64\s+(-d|-D|--decode)[^\n|]{0,100}\|\s*(sudo\s+)?(python[0-9.]*|bash|sh|zsh|perl|ruby|node)\b/ nocase
         $pipe10 = "eval $("       nocase
 

@@ -100,6 +100,25 @@ findings = run_semgrep_scan("/path/to/skill.md")
 # Returns [] silently if semgrep CLI is not installed
 ```
 
+`scan()` calls a second function when a closed code fence holds text, so that the text inside the
+fences is read by the same Semgrep process as the rest of the file:
+
+```python
+run_semgrep_scan_with_fences(
+    file_path: str,
+    stripped_content: str,
+    fenced_content: str,
+) -> tuple[list[Finding], list[Finding]]
+```
+
+It writes both texts to temporary files, names both in one `semgrep` invocation, and gives each
+result to the text whose file its `path` names. The first list is what `run_semgrep_scan(file_path,
+stripped_content)` returns. The second list is the matches inside the fences, at the line they have
+in the file; `scan()` lists them in `suppressed_findings` (see
+[False Positive Reduction](../guides/false-positive-reduction.md)). A result whose path is neither
+file stays in the first list. If Semgrep is not installed, times out or fails, both lists are empty
+and the failure is reported once, for the engine. The 30 second time limit covers both texts.
+
 ---
 
 ## LLM engine
