@@ -217,3 +217,6 @@ EXIT_CODE_CLEAN = 0
 EXIT_CODE_WARNING = 1
 # A required engine (--require-engines) did not run. Takes precedence over EXIT_CODE_FINDINGS.
 EXIT_CODE_ENGINE_MISSING = 3
+# --fail-on-recommendation: a result is REVIEW or BLOCK, or a file could not be scanned. Given only when
+# the exit code would have been 0: 3 and EXIT_CODE_FINDINGS (2) take precedence.
+EXIT_CODE_RECOMMENDATION = 4

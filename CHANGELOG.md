@@ -6,7 +6,21 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-26
+
+The core install now reports `curl -fsSL URL | bash`, a skill folder that holds a script the scanner did not read is `REVIEW` instead of `ALLOW`, and a pipeline can fail on the recommendation. Expect more `REVIEW` results: on 128 skills from three public repositories, with the yara extra, 32 instead of 2. `BLOCK` stays 32.
+
 ### Added
+
+- `bawbel scan --fail-on-recommendation review|block`, an opt-in gate that exits `4` when a result's
+  recommendation is `REVIEW` or `BLOCK` (`review`), or `BLOCK` (`block`). A file that could not be
+  scanned, for example one over 10 MB, has no recommendation and exits `4` under either value, and so does a scan that finds nothing it
+  can scan (an empty folder, a folder with only a `.py` file), which still exits `0` without the flag.
+  Exit `4` is given only when the exit code would have been `0`, so `3` and `2` take precedence, and with no flag
+  every exit code is unchanged. A command inside a fenced code block, a CRITICAL toxic flow and a file
+  that could not be scanned all exit `0` today, even with `--fail-on-severity high`. The reason is
+  printed on stderr, so JSON and SARIF on stdout stay valid when something was scanned. `--watch` with the flag is a
+  usage error (#320).
 
 - A match inside a fenced code block (three backticks or three tildes, closed) is listed in
   `suppressed_findings` with a `suppression_reason` that starts with `code_block`, at its line in
@@ -59,6 +73,8 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- SARIF output now puts the AVE id in `properties.ave_id` on each rule and each result that has one (rules with no AVE id carry no `ave_id` key); `helpUri` is unchanged, so a SARIF reader no longer has to parse the id out of the URL (#290).
+
 - The core install (the Pattern engine alone) recommended `ALLOW` for `curl -fsSL URL | bash`, and
   the YARA install missed four spellings of the same thing. The Pattern rule `bawbel-shell-pipe` and
   the YARA rule `AVE_ShellPipeInjection` now match seven: `curl -fsSL URL | bash`,
@@ -67,6 +83,25 @@ Versioning follows [Semantic Versioning](https://semver.org/).
   `shasum`, and a sentence that names curl and a shell, still give no finding. The Pattern rule still
   needs a URL, so a table cell that names the tools does not match. Both rules keep their severity,
   AIVSS score and AVE record (#319).
+
+- A download piped into `python`, `perl` or `ruby` that is given its code on the command line is no
+  longer matched by `bawbel-shell-pipe` or `AVE_ShellPipeInjection`: in
+  `curl -s URL | python3 -m json.tool`, `| python3 -c '...'` and `| perl -ne '...'` the download is
+  data. `| python3` and `| python3 -` still match. A shell named by a path or through `env` now
+  matches (`| /bin/bash`, `| /usr/bin/env bash`). The Pattern rule reads only options between `curl` or
+  `wget` and the URL. The rules as merged in #323 made a 9.1 MB file of `curl ` repeated take 109.3 s
+  to scan instead of 57.6 s; with this change it takes 58.6 s. The YARA rule does not match
+  `python3 -E -` and needs one space in `bash <(curl`; the Pattern rule matches both
+  (`docs/LIMITATIONS.md`) (#327).
+
+- A long line could make a scan very slow. Two patterns of the Pattern rule `bawbel-pii-exfiltration`
+  (the one that starts with `collect`, `gather` or `extract`, and the one that starts with `send`,
+  `transmit`, `post` or `upload`) read a verb, then any text, then the words they look for. On a line
+  with many of the verbs and none of the words, the time grew with the square of the length of the line:
+  a line of 160,000 characters made of `collect ` repeated took 91 s to scan, and one made of `post `
+  took 112 s. The verb and the words now have to be within 300 characters of each other on the line;
+  before, they could be any distance apart on it, so a sentence with more than 300 characters between
+  them no longer matches. The same two lines now take 0.8 s (#332).
 
 ## [1.4.0] - 2026-12-20
 

@@ -287,15 +287,12 @@ def test_the_readme_does_not_say_every_pattern_rule_maps_to_a_record():
     assert "where one exists" in line
 
 
-def test_the_changelog_has_an_unreleased_heading_that_names_the_four_rules():
-    lines = _read("CHANGELOG.md").splitlines()
-    assert "## [Unreleased]" in lines
-    start = lines.index("## [Unreleased]")
-    end = next(i for i in range(start + 1, len(lines)) if lines[i].startswith("## ["))
-    section = "\n".join(lines[start:end])
-    assert "#312" in section
+def test_the_changelog_names_the_four_rules():
+    # The whole file: a release moves these entries out of "[Unreleased]" into a version heading.
+    text = _read("CHANGELOG.md")
+    assert "#312" in text
     for rule_id in FOUR:
-        assert rule_id in section
+        assert rule_id in text
 
 
 def test_limitations_lists_the_one_line_limit_and_names_its_test():

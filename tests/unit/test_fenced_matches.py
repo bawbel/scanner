@@ -651,16 +651,11 @@ def test_a_skill_with_no_fence_has_no_reason(tmp_path):
 # ── The documents say what the scan does ───────────────────────────────────────
 
 
-def _unreleased(text: str) -> str:
-    start = text.index("## [Unreleased]")
-    end = text.find("\n## [", start + 1)
-    return text[start : end if end != -1 else len(text)]
-
-
-def test_the_changelog_records_the_change_under_unreleased():
-    section = _unreleased(CHANGELOG.read_text(encoding="utf-8"))
-    assert "code_block" in section and "(#315)" in section
-    assert "--no-ignore" in section
+def test_the_changelog_records_the_change():
+    # The whole file: a release moves this entry out of "[Unreleased]" into a version heading.
+    text = CHANGELOG.read_text(encoding="utf-8")
+    assert "code_block" in text and "(#315)" in text
+    assert "--no-ignore" in text
 
 
 def test_the_readme_says_a_fenced_match_is_listed_and_what_no_ignore_does():

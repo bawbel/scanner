@@ -463,11 +463,8 @@ def test_the_readme_says_what_review_now_covers_and_what_coverage_names():
     assert "recommendation_reason" in text
 
 
-def test_the_changelog_has_an_unreleased_heading_that_states_the_change():
-    lines = CHANGELOG.read_text(encoding="utf-8").splitlines()
-    assert "## [Unreleased]" in lines
-    start = lines.index("## [Unreleased]")
-    end = next(i for i in range(start + 1, len(lines)) if lines[i].startswith("## ["))
-    section = "\n".join(lines[start:end])
-    assert "REVIEW" in section and "ALLOW" in section and "#310" in section
-    assert "node_modules" in section
+def test_the_changelog_states_the_change():
+    # The whole file: a release moves this entry out of "[Unreleased]" into a version heading.
+    text = CHANGELOG.read_text(encoding="utf-8")
+    assert "REVIEW" in text and "ALLOW" in text and "#310" in text
+    assert "node_modules" in text

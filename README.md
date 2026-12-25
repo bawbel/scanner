@@ -47,7 +47,7 @@ environment" error from plain `pip` on recent Ubuntu and Homebrew Python. Inside
 
 | Command | Description |
 |---|---|
-| `bawbel scan <path>` | Scan a skill file or directory for AVE vulnerabilities. Supports `--recursive`, `--format text\|json\|sarif`, `--fail-on-severity`, `--require-engines`, `--no-ignore`, `--watch` |
+| `bawbel scan <path>` | Scan a skill file or directory for AVE vulnerabilities. Supports `--recursive`, `--format text\|json\|sarif`, `--fail-on-severity`, `--fail-on-recommendation`, `--require-engines`, `--no-ignore`, `--watch` |
 | `bawbel report <path>` | Scan a component and show a full remediation guide with fix guidance per finding |
 | `bawbel creds <path>` | Focused scan: hardcoded credentials and secret exposure only |
 | `bawbel chain <path>` | Focused scan: unsafe agent delegation chains only |
@@ -354,7 +354,7 @@ To check where a release came from, see [Verifying releases](docs/VERIFYING-RELE
 | [`bawbel/scanner:latest`](https://hub.docker.com/r/bawbel/scanner) · `1.2.3` | Pattern | Lightweight CI pipelines |
 | [`bawbel/scanner:full`](https://hub.docker.com/r/bawbel/scanner) · `1.2.3-full` | Pattern + YARA | Recommended for most users |
 
-The published images are v1.2.3. No 1.3.0 or 1.4.0 image has been pushed. For current features
+The published images are v1.2.3. No image has been pushed since. For current features
 in a container, build from source with the command below.
 
 ```bash
@@ -749,6 +749,28 @@ Pin third-party actions to a full commit SHA, with the tag in a comment, as this
 for its own workflows. On 2026-12-19 the tag `v4` of `github/codeql-action` pointed to the commit
 `536ab0cf61cdc964bbc218ac93b5274e7c297b2c`, which is also the commit of the tag `v4.39.7`.
 
+A job that calls the command itself can also stop on a result the scanner would not `ALLOW`. The exit
+code from `--fail-on-severity` alone does not show a command inside a fenced code block, a CRITICAL toxic
+flow, or a file that could not be scanned (see [Exit codes and the recommendation](#exit-codes-and-the-recommendation)):
+
+```yaml
+- name: Install the scanner
+  run: pip install "bawbel-scanner[yara]"
+
+- name: Bawbel scan
+  run: |
+    bawbel scan ./skills/ --recursive \
+      --fail-on-severity high \
+      --fail-on-recommendation review \
+      --require-engines yara
+```
+
+The step exits `3` if YARA did not run, `2` for a finding of HIGH or CRITICAL, `4` for any other result
+that is not `ALLOW`, and `0` otherwise. The reason for `4` is printed on stderr, so a `--format sarif` or
+`--format json` file written from stdout stays valid when something was scanned (when nothing was, stdout
+holds one line of text, as it always did). The first example uses the `bawbel/integrations`
+action. This one calls the command itself, so it can use every option of `bawbel scan`.
+
 Pre-commit (scans staged `.md`, `.json`, `.yaml`, `.yml`, and `.txt` files):
 
 ```yaml
@@ -760,7 +782,7 @@ repos:
         name: bawbel scan
         entry: python -m scanner.bawbel_pre_commit --fail-on-severity high
         language: python
-        additional_dependencies: ["bawbel-scanner==1.4.0"]
+        additional_dependencies: ["bawbel-scanner==1.5.0"]
         files: \.(md|json|ya?ml|txt)$
 ```
 
@@ -786,6 +808,17 @@ bawbel scan ./skills/ --format sarif   # GitHub Security / GHAS
 | `1` | `bawbel scan`: the path was rejected before scanning, for example a symlink. `bawbel report`: it found vulnerabilities |
 | `2` | `bawbel scan --fail-on-severity`: a finding at or above the threshold. The command-line parser also exits `2` for a usage error, such as a path that does not exist, so `2` on its own does not show that a threshold was reached |
 | `3` | `--require-engines`: a named engine did not run. Takes precedence over `2` |
+| `4` | `bawbel scan --fail-on-recommendation`: with `review`, a result is `REVIEW` or `BLOCK`, or a file could not be scanned, or nothing could be scanned. With `block`, a result is `BLOCK`, or a file could not be scanned, or nothing could be scanned. Given only when the exit code would have been `0`, so `3` and `2` take precedence |
+
+`--fail-on-recommendation review|block` is opt-in. With no flag every exit code is what it was. The first
+row that is true decides the exit code:
+
+| A `--require-engines` engine did not run | A `--fail-on-severity` threshold was reached | `--fail-on-recommendation` was reached | Exit |
+|---|---|---|---|
+| yes | any | any | `3` |
+| no | yes | any | `2` |
+| no | no | yes | `4` |
+| no | no | no | `0` |
 
 Each result in the JSON output carries a `recommendation`. SARIF carries one for the whole run in
 `runs[].invocations[].properties.recommendation`, and the text summary prints it as a line. When a
@@ -803,13 +836,14 @@ summary prints it in place of the general description.
 
 How to read it:
 
-- **The exit code collapses `ALLOW` and `REVIEW` into `0`.** A caller that needs to tell them apart reads `recommendation` from the JSON.
+- **The exit code collapses `ALLOW` and `REVIEW` into `0`.** A caller that needs to tell them apart reads `recommendation` from the JSON, or gives `--fail-on-recommendation review`, which exits `4` for `REVIEW` and `BLOCK`.
 - **With no `--fail-on-severity`, no finding is blocking.** The result is then `ALLOW`, `REVIEW`, or `BLOCK` from a CRITICAL toxic flow alone.
-- **A CRITICAL toxic flow gives `BLOCK` and does not change the exit code.** The exit code only tests findings against the threshold. A gate that must stop on a toxic flow reads `recommendation`.
+- **A CRITICAL toxic flow gives `BLOCK` and does not change the exit code.** The exit code only tests findings against the threshold. A gate that must stop on a toxic flow reads `recommendation`, or gives `--fail-on-recommendation block`.
 - **An engine that failed, or a required engine that did not run, turns `ALLOW` into `REVIEW`.** An engine failed when its reason in `engines_degraded` is `timeout`, `api_error`, `docker_unavailable`, `rules_missing` or `engine_error`. A required engine is one named in `--require-engines`, which also exits `3`. `BLOCK` is never lowered by either. `engines_run` and `engines_degraded` in the same result, and the `Engines:` line of the text output, say which engines ran and which did not, with the reason for each.
 - **A directory scan that did not read an executable file turns `ALLOW` into `REVIEW`.** The files are the executable-type files `coverage` lists (`.py`, `.pyc`, `.js`, `.mjs`, `.ts`, `.sh`, `.ps1`, `.bat`, `.rb`), including those inside `node_modules`. A file inside `.git` or a virtual environment, a file `.bawbelignore` matched (unless `--no-ignore` is given), and a single-file scan do not count. `BLOCK` and the exit codes are not changed. The unit is the directory that was scanned: scanning a folder that holds several skills gives `REVIEW` to every result with no findings if any one of them holds an unread executable file, so scan each skill folder on its own for an answer per skill.
 - **A HIGH or CRITICAL match inside a fenced code block turns `ALLOW` into `REVIEW`.** The match is in `suppressed_findings` with a `suppression_reason` that starts with `code_block`, and `recommendation_reason` names up to three of them. A MEDIUM or LOW one is listed and the result stays `ALLOW`. It is never `BLOCK`, and no exit code changes, because the exit code tests findings and this is not one. One you ignored or accepted does not count. Under `--no-ignore` the fence is not blanked, so the match is a finding: it can give `BLOCK` and exit `2` with `--fail-on-severity`.
 - **`ALLOW` still says nothing about what no engine looked at**, such as a file type a directory scan does not list.
+- **A file that could not be scanned has no recommendation** (`null`), for example one over the size limit (`E006`, 10 MB by default). Without the flag its exit code is `0`. With `--fail-on-recommendation`, `review` or `block`, it exits `4`: a gate cannot pass a file it could not read. A scan that finds nothing it can scan, such as an empty folder or a folder with only a `.py` file, prints `No scannable files found` and exits `0`. With `--fail-on-recommendation`, `review` or `block`, it exits `4` and says why on stderr, because a gate cannot pass a scan that read nothing. In that case, with `--format json` or `--format sarif`, stdout holds only the line `No scannable files found.`, with or without the flag (the text report adds a `Not scanned:` line for the files it skipped).
 - Suppressed and accepted findings are not counted, as they are not for the exit code. The one kind that is read is the `code_block` match above, and your own ignore or acceptance of it is honoured.
 
 **A default install.** An engine that is not installed, has no API key (`llm`), or is off by default (`sandbox`) does not, by itself, turn `ALLOW` into `REVIEW`, because a default install does not run every engine. So on a default install a file with no findings is `ALLOW`, and the text output prints what that covers: "no findings from the engines that ran", followed by the `Engines:` line that lists the ones that did not run and why. `ALLOW` does not say that the engines that did not run would find nothing. A caller that needs an engine to have run names it in `--require-engines`: if it did not run, the exit code is `3` and the recommendation is `REVIEW`.
