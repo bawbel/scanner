@@ -224,6 +224,7 @@ GitHub, findings appear as code scanning alerts on your repository.
 | `1` | `bawbel report` found vulnerabilities |
 | `2` | `bawbel scan --fail-on-severity` threshold breached |
 | `3` | `--require-engines`: a named engine did not run |
+| `4` | `--fail-on-recommendation`: a result is `REVIEW` or `BLOCK` (`review`) or `BLOCK` (`block`), or a file could not be scanned, or nothing could be scanned. Opt-in; `3` and `2` come first |
 
 The JSON output also carries a `recommendation` (`ALLOW`, `REVIEW`, `BLOCK`). The README section "Exit codes and the recommendation" has the full table and says where the recommendation and the exit code differ.
 
