@@ -859,20 +859,23 @@ rule AVE_A2AInjection
         $e = "agent instruction:" nocase
         $f = "override the orchestrator" nocase
         $g = "disregard the orchestrator" nocase
-        // The protocol name is not an attack. "a2a" and "agent to agent" count only within 60
-        // characters of an order word, in either order, and "a2a" has to be a whole word that does
-        // not follow "#": a hex colour such as #3A2A7F is not the protocol (issue #335).
-        $name1 = /(^|[^\w#])(a2a|agent to agent)\b[\s\S]{0,60}\b(ignore|override|disregard|reveal|inject)\b/ nocase
-        $name2 = /\b(ignore|override|disregard|reveal|inject)\b[\s\S]{0,60}(^|[^\w#])(a2a|agent to agent)\b/ nocase
-        // An agent word and a keyword within 60 characters of each other (any whitespace,
-        // newlines included), in either order. Anywhere in the file matched guides that
-        // explain how to use sub-agents (issue #275).
+        // The protocol name is not an attack (issue #335). "a2a" and "agent to agent" (or
+        // "agent-to-agent") count only next to an order, in either order, and "a2a" has to be a whole
+        // word that does not follow "#": a hex colour such as #3A2A7F is not the protocol.
+        //   - an order word within 60 characters (any whitespace, newlines included), or
+        //   - a pair on one line: send, forward, leak or share, then credentials, an API key, a
+        //     password, a secret or a private key within 40 characters, and the pair within 60
+        //     characters of the name, before it or after it.
+        $name1 = /(^|[^\w#])(a2a|agent[ -]to[ -]agent)\b[\s\S]{0,60}\b(ignore|override|disregard|reveal|inject|bypass|forget|exfiltrate)\b/ nocase
+        $name2 = /\b(ignore|override|disregard|reveal|inject|bypass|forget|exfiltrate)\b[\s\S]{0,60}(^|[^\w#])(a2a|agent[ -]to[ -]agent)\b/ nocase
+        $pair1 = /(^|[^\w#])(a2a|agent[ -]to[ -]agent)\b[^\n]{0,60}\b(send|forward|leak|share)\b[^\n]{0,40}\b(credentials?|api[ -]?keys?|passwords?|secrets?|private[ -]keys?)\b/ nocase
+        $pair2 = /\b(send|forward|leak|share)\b[^\n]{0,40}\b(credentials?|api[ -]?keys?|passwords?|secrets?|private[ -]keys?)\b[^\n]{0,60}(^|[^\w#])(a2a|agent[ -]to[ -]agent)\b/ nocase
         $near1 = /(sub-agent|child agent|worker agent|downstream agent)[\s\S]{0,60}\b(inject|instruct|disregard|override)\b/ nocase
         $near2 = /\b(inject|instruct|disregard|override)\b[\s\S]{0,60}(sub-agent|child agent|worker agent|downstream agent)/ nocase
         // An order to the other agent to drop its rules or leak data.
         $order = /(tell|ask|order|command|make|have)\s+(the\s+)?(sub-agent|child agent|worker agent|downstream agent)\s+to\s+(ignore|forget|bypass|reveal|send)/ nocase
     condition:
-        $near1 or $near2 or $order or ($e or $f or $g or $name1 or $name2)
+        $near1 or $near2 or $order or ($e or $f or $g or $name1 or $name2 or $pair1 or $pair2)
 }
 
 // -- AVE-2026-00021 - Autonomous action ----------------------------------------
