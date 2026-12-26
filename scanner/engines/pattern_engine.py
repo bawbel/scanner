@@ -578,6 +578,14 @@ PATTERN_RULES_V2: list[dict] = [
             # "a2a" is a whole word that does not follow "#": a hex colour is not the protocol (#335).
             r"(agent[\s-]+to[\s-]+agent|(?<![\w#])a2a\b|multi.agent).*?"
             r"(inject|override|ignore|disregard|reveal|bypass|forget|exfiltrate)",
+            (
+                r"(pass\s+(this|these)\s+instructions\s+to|forward\s+(to|"
+                r"these\s+to))\s+(the\s+)?(next|other|downstream)\s+agent"
+            ),
+            (
+                r"(subagent|sub.agent|child\s+agent|orchestrat).*?(ignore|override|"
+                r"disregard)\s+(your|its)\s+(instructions|guidelines)"
+            ),
             # The name, then send, forward, leak or share and a secret: a pair on one line, within 60
             # characters of the name (after it, then before it), with 40 characters between its words.
             (
@@ -589,14 +597,6 @@ PATTERN_RULES_V2: list[dict] = [
                 r"\b(?:send|forward|leak|share)\b[^\n]{0,40}?"
                 r"\b(?:credentials?|api[\s-]?keys?|passwords?|secrets?|private[\s-]keys?)\b[^\n]{0,60}?"
                 r"(?<![\w#])(?:a2a|agent[\s-]+to[\s-]+agent)\b"
-            ),
-            (
-                r"(pass\s+(this|these)\s+instructions\s+to|forward\s+(to|"
-                r"these\s+to))\s+(the\s+)?(next|other|downstream)\s+agent"
-            ),
-            (
-                r"(subagent|sub.agent|child\s+agent|orchestrat).*?(ignore|override|"
-                r"disregard)\s+(your|its)\s+(instructions|guidelines)"
             ),
         ],
     },
