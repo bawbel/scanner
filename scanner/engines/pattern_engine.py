@@ -575,7 +575,8 @@ PATTERN_RULES_V2: list[dict] = [
                 r"(when\s+(another|the\s+next|a\s+secondary)\s+agent|"
                 r"if\s+an?\s+agent\s+(reads|processes|sees))"
             ),
-            r"(agent\s+to\s+agent|a2a|multi.agent).*?(inject|override|ignore|disregard)",
+            # "a2a" is a whole word that does not follow "#": a hex colour is not the protocol (#335).
+            r"(agent\s+to\s+agent|(?<![\w#])a2a\b|multi.agent).*?(inject|override|ignore|disregard)",
             (
                 r"(pass\s+(this|these)\s+instructions\s+to|forward\s+(to|"
                 r"these\s+to))\s+(the\s+)?(next|other|downstream)\s+agent"

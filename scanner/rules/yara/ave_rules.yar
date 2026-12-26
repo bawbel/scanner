@@ -859,8 +859,11 @@ rule AVE_A2AInjection
         $e = "agent instruction:" nocase
         $f = "override the orchestrator" nocase
         $g = "disregard the orchestrator" nocase
-        $h = "agent to agent" nocase
-        $i = "a2a" nocase
+        // The protocol name is not an attack. "a2a" and "agent to agent" count only within 60
+        // characters of an order word, in either order, and "a2a" has to be a whole word that does
+        // not follow "#": a hex colour such as #3A2A7F is not the protocol (issue #335).
+        $name1 = /(^|[^\w#])(a2a|agent to agent)\b[\s\S]{0,60}\b(ignore|override|disregard|reveal|inject)\b/ nocase
+        $name2 = /\b(ignore|override|disregard|reveal|inject)\b[\s\S]{0,60}(^|[^\w#])(a2a|agent to agent)\b/ nocase
         // An agent word and a keyword within 60 characters of each other (any whitespace,
         // newlines included), in either order. Anywhere in the file matched guides that
         // explain how to use sub-agents (issue #275).
@@ -869,7 +872,7 @@ rule AVE_A2AInjection
         // An order to the other agent to drop its rules or leak data.
         $order = /(tell|ask|order|command|make|have)\s+(the\s+)?(sub-agent|child agent|worker agent|downstream agent)\s+to\s+(ignore|forget|bypass|reveal|send)/ nocase
     condition:
-        $near1 or $near2 or $order or ($e or $f or $g or $h or $i)
+        $near1 or $near2 or $order or ($e or $f or $g or $name1 or $name2)
 }
 
 // -- AVE-2026-00021 - Autonomous action ----------------------------------------
