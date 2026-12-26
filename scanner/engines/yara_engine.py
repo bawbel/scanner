@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Optional
 
 from scanner.ave_meta import get_ave_meta
+from scanner.config import YARA_TIMEOUT_SEC
 from scanner.core.engine_ledger import error_code, report_degraded, report_ran
 from scanner.messages import Errors, Logs  # noqa: F401
 from scanner.models import DegradedReason, Finding, Severity
@@ -95,7 +96,7 @@ def run_yara_scan(
             # (e.g. [ ] * ?) as glob wildcards
             path_obj = Path(scan_target)
             file_data = path_obj.read_bytes()
-            matches = rules.match(data=file_data)
+            matches = rules.match(data=file_data, timeout=YARA_TIMEOUT_SEC)
 
         except yara.SyntaxError as e:
             log.error(Logs.ENGINE_ERROR, "yara", file_path, type(e).__name__)
@@ -103,6 +104,17 @@ def run_yara_scan(
             report_degraded(
                 "yara", DegradedReason.ENGINE_ERROR, error_code(Errors.YARA_COMPILE_FAILED)
             )
+            if tmp_path:
+                with contextlib.suppress(OSError):
+                    os.unlink(tmp_path)
+            return findings
+
+        except yara.TimeoutError:
+            # The rules did not finish in time. No finding is given for the file, the engine is reported
+            # as degraded with the reason "timeout", and the file is REVIEW at best: a file that is slow
+            # for the rules must not be a way to look clean (issue #338).
+            log.warning(Logs.ENGINE_TIMEOUT, "yara", file_path, YARA_TIMEOUT_SEC)
+            report_degraded("yara", DegradedReason.TIMEOUT, error_code(Errors.SEMGREP_TIMEOUT))
             if tmp_path:
                 with contextlib.suppress(OSError):
                     os.unlink(tmp_path)
