@@ -4,7 +4,7 @@
 
 <!-- mcp-name: io.github.bawbel/scanner -->
 
-**Static security scanner for MCP servers and agent skill files, with an OWASP AIVSS score on every finding. Never starts your MCP servers, and runs no scanned content unless you enable the optional Docker sandbox.**
+**Static security scanner for MCP servers and agent skill files, with an OWASP AIVSS score on every finding. Never starts your MCP servers and does not run the files it scans.**
 
 
 [![PyPI version](https://badge.fury.io/py/bawbel-scanner.svg)](https://pypi.org/project/bawbel-scanner/)
@@ -27,7 +27,7 @@
 
 ---
 
-> **Bawbel never starts your MCP servers.** Scanned content runs only if you turn on the optional Docker sandbox.
+> **Bawbel never starts your MCP servers.** It does not run the files it scans: the optional Docker sandbox searches the text of a file inside a container.
 
 ```bash
 pipx install "bawbel-scanner[yara]"     # or: uv tool install "bawbel-scanner[yara]"
@@ -114,7 +114,7 @@ How a scan flows from your file to an AIVSS-scored finding:
     1b  YARA       binary/behavioral rules
     1c  Semgrep    structural rules
     2   LLM        semantic analysis via LiteLLM
-    3   Sandbox    Docker behavioral sandbox
+    3   Sandbox    text search in a Docker container, off by default
       |
       v
   [ Deduplication ]
@@ -163,7 +163,7 @@ The engines run across the pipeline. Results merge before toxic flow analysis:
              BAWBEL_LLM_ENABLED=false: no LLM call; litellm keeps its price list local unless you set LITELLM_LOCAL_MODEL_COST_MAP
 
   Stage 3    Sandbox engine
-             dynamic behavioral analysis in Docker
+             text search inside a Docker container; the file is not run
              BAWBEL_SANDBOX_ENABLED=true
 
              +-----------+
@@ -658,15 +658,15 @@ not change, and `scan()` itself does not compute coverage.
 | Semgrep | <!-- count:semgrep_rules -->41<!-- /count --> structural Semgrep rules | `[semgrep]` |
 | LLM | Semantic analysis of intent and context | `[llm]` |
 | Magika | ML-based content type verification | `[magika]` (also in `[all]`) |
-| Sandbox | Dynamic behavioral analysis in Docker | See below |
+| Sandbox | Text search inside a Docker container. The file is not run | See below |
 
 With the `[semgrep]` extra, on a network that drops packets, `bawbel scan` runs Semgrep without waiting for `semgrep.dev`, because the scanner starts it with `--metrics=off --disable-version-check` ([docs/DATA-EGRESS.md](docs/DATA-EGRESS.md)).
 
 ---
 
-## Stage 3: Behavioral sandbox
+## Stage 3: Sandbox, a text search in a container
 
-The sandbox runs your skill file inside an isolated Docker container and watches for malicious behavior at runtime: outbound connections, credential reads, shell injections, and filesystem writes that static rules cannot catch.
+The sandbox searches the text of your skill file inside an isolated Docker container. A small program in the container reads the file as text and applies regular expressions to it, looking for names, paths and commands that attack instructions use: paste sites and tunnels, credential paths, shell config files, shell pipes and encoded payloads. It does not run the file, make a connection or trace a system call, so it reports what the text mentions and not what a program did. It is off by default.
 
 **Image:** [hub.docker.com/r/bawbel/sandbox](https://hub.docker.com/r/bawbel/sandbox) · `bawbel/sandbox:latest` · `bawbel/sandbox:1.2.3`
 
@@ -711,14 +711,16 @@ BAWBEL_SANDBOX_ENABLED=true \
   bawbel scan ./skill.md
 ```
 
-### What the sandbox detects
+### What the sandbox looks for in the text
 
-| Category | Examples |
+| Category | Text it matches |
 |---|---|
-| Network egress | Connections to pastebin.com, rentry.co, ngrok tunnels, webhook capture sites |
-| Credential access | Reads of `~/.ssh/`, `.env`, private key files |
-| Filesystem writes | Writes to `~/.bashrc`, `~/.zshrc`, cron directories |
-| Process injection | `curl\|bash`, `wget\|bash`, `eval()`, `exec()`, unexpected `pip install` |
+| Names of paste sites and tunnels | pastebin.com, rentry.co, ngrok tunnels, webhook capture sites |
+| Paths of credentials | `~/.ssh/`, `.env`, private key files |
+| Paths of shell config and cron | `~/.bashrc`, `~/.zshrc`, cron directories |
+| Commands | `curl\|bash`, `wget\|bash`, `eval()`, `exec()`, `pip install` |
+
+Each finding is titled `Sandbox text search: ...` and says that the text was searched and that the file was not run. The stage does not read negation: a sentence that tells an agent never to read `~/.ssh/` gets the same finding as one that tells it to ([docs/LIMITATIONS.md](docs/LIMITATIONS.md)).
 
 ---
 

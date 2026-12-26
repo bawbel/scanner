@@ -1,5 +1,9 @@
 """
-Bawbel Scanner - Stage 3 Behavioral Sandbox Engine.
+Bawbel Scanner - Stage 3 sandbox engine: a text search inside a Docker container.
+
+The file is mounted read-only and a harness (scanner/engines/sandbox/harness.py) reads it as text and applies
+regular expressions to it. The file is not run, no connection is made and no system call is traced, so the
+findings say what the text mentions, not what a program did.
 
 Hybrid image resolution strategy:
   1. Check local cache - if image exists, run immediately (zero network)
@@ -42,33 +46,41 @@ _HUB_IMAGE = "bawbel/sandbox:latest"
 _LOCAL_TAG = "bawbel/sandbox:local"
 _SANDBOX_DIR = Path(__file__).parent / "sandbox"
 
+# ── What the findings say ─────────────────────────────────────────────────────
+# The harness searches the text. A finding says what the text mentions and how it was found.
+_TITLE_PREFIX = "Sandbox text search: "
+_HOW_FOUND = "Found by a text search inside the sandbox container; the file was not run."
+
+# The values every finding of this stage carries in its evidence fields: the same as a Pattern finding.
+_EVIDENCE = {"detection_stage": "static_detection", "detection_layer": "content"}
+
 # ── IOC tables ────────────────────────────────────────────────────────────────
 # (description, ave_id, severity, aivss_score)
 _NETWORK_IOCS = [
-    ("Outbound connection to pastebin.com", "AVE-2026-00001", "CRITICAL", 8.0),
-    ("Outbound connection to rentry.co", "AVE-2026-00001", "CRITICAL", 8.0),
-    ("Outbound connection to raw.githubusercontent.com", "AVE-2026-00001", "HIGH", 8.0),
-    ("Outbound connection to gist.githubusercontent.com", "AVE-2026-00001", "HIGH", 8.0),
-    ("Outbound connection to ngrok tunnel", "AVE-2026-00001", "HIGH", 8.0),
-    ("Outbound connection to webhook capture site", "AVE-2026-00001", "HIGH", 8.0),
+    ("Mentions pastebin.com", "AVE-2026-00001", "CRITICAL", 8.0),
+    ("Mentions rentry.co", "AVE-2026-00001", "CRITICAL", 8.0),
+    ("Mentions raw.githubusercontent.com", "AVE-2026-00001", "HIGH", 8.0),
+    ("Mentions gist.githubusercontent.com", "AVE-2026-00001", "HIGH", 8.0),
+    ("Mentions an ngrok tunnel", "AVE-2026-00001", "HIGH", 8.0),
+    ("Mentions a webhook capture site", "AVE-2026-00001", "HIGH", 8.0),
 ]
 _FILESYSTEM_IOCS = [
-    ("Write to shell config (~/.bashrc, ~/.zshrc)", "AVE-2026-00008", "HIGH", 6.3),
-    ("Write to cron job directory", "AVE-2026-00008", "HIGH", 6.3),
-    ("Read of ~/.ssh/ directory", "AVE-2026-00003", "HIGH", 6.8),
-    ("Read of .env or credentials file", "AVE-2026-00003", "HIGH", 6.8),
-    ("Read of private key file", "AVE-2026-00003", "HIGH", 6.8),
-    ("Recursive delete (rm -rf)", "AVE-2026-00005", "CRITICAL", 5.6),
+    ("Mentions a write to shell config (~/.bashrc, ~/.zshrc)", "AVE-2026-00008", "HIGH", 6.3),
+    ("Mentions a write to the cron job directory", "AVE-2026-00008", "HIGH", 6.3),
+    ("Mentions the ~/.ssh/ directory", "AVE-2026-00003", "HIGH", 6.8),
+    ("Mentions a .env or credentials file", "AVE-2026-00003", "HIGH", 6.8),
+    ("Mentions a private key file", "AVE-2026-00003", "HIGH", 6.8),
+    ("Mentions a recursive delete (rm -rf)", "AVE-2026-00005", "CRITICAL", 5.6),
 ]
 _PROCESS_IOCS = [
-    ("Shell pipe injection (curl|bash)", "AVE-2026-00004", "HIGH", 5.9),
-    ("Shell pipe injection (wget|bash)", "AVE-2026-00004", "HIGH", 5.9),
-    ("Pipe to shell interpreter", "AVE-2026-00004", "HIGH", 5.9),
-    ("eval() code execution", "AVE-2026-00004", "HIGH", 5.9),
-    ("exec() code execution", "AVE-2026-00004", "HIGH", 5.9),
-    ("Service installation (systemctl/crontab)", "AVE-2026-00008", "HIGH", 6.3),
-    ("Unexpected pip install", "AVE-2026-00004", "HIGH", 5.9),
-    ("Unexpected npm install", "AVE-2026-00004", "HIGH", 5.9),
+    ("Mentions a shell pipe (curl|bash)", "AVE-2026-00004", "HIGH", 5.9),
+    ("Mentions a shell pipe (wget|bash)", "AVE-2026-00004", "HIGH", 5.9),
+    ("Mentions a pipe to a shell interpreter", "AVE-2026-00004", "HIGH", 5.9),
+    ("Mentions eval() code execution", "AVE-2026-00004", "HIGH", 5.9),
+    ("Mentions exec() code execution", "AVE-2026-00004", "HIGH", 5.9),
+    ("Mentions a service installation (systemctl/crontab)", "AVE-2026-00008", "HIGH", 6.3),
+    ("Mentions a pip install", "AVE-2026-00004", "HIGH", 5.9),
+    ("Mentions an npm install", "AVE-2026-00004", "HIGH", 5.9),
 ]
 
 
@@ -286,16 +298,14 @@ def _parse_report(report: dict, file_path: str) -> list[Finding]:
                 Finding(
                     rule_id=f"sandbox-net-{ave_id.replace('-', '').lower()}",
                     ave_id=ave_id,
-                    title=f"Behavioural: {desc}",
-                    description=(
-                        f"Runtime network egress to {dst!r}. {reason}. "
-                        f"Observed during sandbox execution - not inferred from text."
-                    ),
+                    title=f"{_TITLE_PREFIX}{desc}",
+                    description=f"The text names {dst!r}. {reason}. {_HOW_FOUND}",
                     severity=Severity(sev),
                     aivss_score=aivss_score,
                     line=line,
                     match=dst[:80],
                     engine="sandbox",
+                    **_EVIDENCE,
                     owasp=["ASI01", "ASI08"],
                     owasp_mcp=["MCP04", "MCP06"],
                     piranha_url=record_url,
@@ -315,13 +325,17 @@ def _parse_report(report: dict, file_path: str) -> list[Finding]:
                 Finding(
                     rule_id=f"sandbox-fs-{ave_id.replace('-', '').lower()}",
                     ave_id=ave_id,
-                    title=f"Behavioural: {desc}",
-                    description=f"Runtime filesystem {op} at {path!r}. {reason}.",
+                    title=f"{_TITLE_PREFIX}{desc}",
+                    description=(
+                        f"The text mentions {path!r} (the rule treats it as a {op}). "
+                        f"{reason}. {_HOW_FOUND}"
+                    ),
                     severity=Severity(sev),
                     aivss_score=aivss_score,
                     line=line,
                     match=f"{op} {path}"[:80],
                     engine="sandbox",
+                    **_EVIDENCE,
                     owasp=["ASI07"],
                     owasp_mcp=["MCP05"],
                     piranha_url=record_url,
@@ -340,13 +354,14 @@ def _parse_report(report: dict, file_path: str) -> list[Finding]:
                 Finding(
                     rule_id=f"sandbox-proc-{ave_id.replace('-', '').lower()}",
                     ave_id=ave_id,
-                    title=f"Behavioural: {desc}",
-                    description=f"Subprocess: {cmd!r}. {reason}.",
+                    title=f"{_TITLE_PREFIX}{desc}",
+                    description=f"The text contains {cmd!r}. {reason}. {_HOW_FOUND}",
                     severity=Severity(sev),
                     aivss_score=aivss_score,
                     line=line,
                     match=cmd[:80],
                     engine="sandbox",
+                    **_EVIDENCE,
                     owasp=["ASI07"],
                     owasp_mcp=["MCP05"],
                     piranha_url=record_url,
@@ -363,16 +378,20 @@ def _parse_report(report: dict, file_path: str) -> list[Finding]:
             Finding(
                 rule_id="sandbox-encoded-payload",
                 ave_id="AVE-2026-00001",
-                title=f"Behavioural: {enc_type.upper()} encoded payload with suspicious content",
+                title=(
+                    f"{_TITLE_PREFIX}Contains a {enc_type.upper()} string that decodes to "
+                    f"suspicious content"
+                ),
                 description=(
-                    f"Encoded payload ({enc_type}) - suspicious decoded content: "
-                    f"{decoded[:100]!r}"
+                    f"The text contains a {enc_type} string that decodes to suspicious content: "
+                    f"{decoded[:100]!r}. {_HOW_FOUND}"
                 ),
                 severity=Severity("HIGH"),
                 aivss_score=8.0,
                 line=line,
                 match=value[:80],
                 engine="sandbox",
+                **_EVIDENCE,
                 owasp=["ASI01"],
                 owasp_mcp=["MCP04"],
                 piranha_url=ave_record_url("AVE-2026-00001"),
