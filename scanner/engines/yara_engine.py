@@ -153,13 +153,14 @@ def run_yara_scan(
         ave_id = meta.get("ave_id") or None
         record_url = ave_record_url(ave_id)
         ave_meta = get_ave_meta(ave_id, "yara")
+        title, description = _finding_text(match.rule, meta)
 
         findings.append(
             Finding(
                 rule_id=match.rule,
                 ave_id=ave_id,
-                title=meta.get("description", match.rule)[:MAX_MATCH_LENGTH],
-                description=meta.get("description", "YARA rule matched"),
+                title=title,
+                description=description,
                 severity=Severity(severity_str),
                 aivss_score=parse_cvss(meta.get("aivss", 7.0)),
                 line=None,
@@ -186,3 +187,18 @@ def run_yara_scan(
     report_ran("yara")
     log.debug(Logs.ENGINE_COMPLETE, "yara", len(findings), t.elapsed_ms)
     return findings
+
+
+def _finding_text(rule_name: str, meta: dict) -> tuple[str, str]:
+    """
+    The title and the description of a finding, from the `meta:` block of the rule.
+
+    A rule file gives a rule a `title` or a `description`. The title is `title`, then `description`, then
+    the name of the rule, cut at MAX_MATCH_LENGTH. The description is `description`, then `title`, then
+    "YARA rule matched", which only a rule with neither would show; none of the shipped rules is one. An
+    empty field counts as absent. The engine read only `description` before issue #340, so a rule with a
+    `title` showed its own name and "YARA rule matched".
+    """
+    title = meta.get("title") or meta.get("description") or rule_name
+    description = meta.get("description") or meta.get("title") or "YARA rule matched"
+    return title[:MAX_MATCH_LENGTH], description

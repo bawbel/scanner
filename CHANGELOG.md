@@ -8,6 +8,13 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- 24 of the 39 YARA rules showed their own name as the title of a finding and `YARA rule matched` as
+  its description, in the text, JSON and SARIF output and in VS Code (`[MEDIUM] AVE_ScopeCreep, YARA
+  rule matched`). The engine read only the `description` of a rule's metadata, and those rules have a
+  `title`. The title of a finding is now the rule's `title`, then its `description`, then its name; the
+  description is its `description`, then its `title`. No rule file changes. The rule ids, the
+  severities, the AVE ids and the number of findings are the same (#340).
+
 - The sandbox stage (stage 3, off unless `BAWBEL_SANDBOX_ENABLED=true`) was described, and its findings
   were worded, as if it ran the scanned file and watched what it did. That text was wrong. The program
   in the container reads the file as text and applies regular expressions to it: nothing is run, no
