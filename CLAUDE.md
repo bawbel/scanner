@@ -52,7 +52,7 @@ scanner/
 │   │   ├── yara_engine.py           ← Stage 1b: YARA (optional)
 │   │   ├── semgrep_engine.py        ← Stage 1c: Semgrep (optional)
 │   │   ├── llm_engine.py            ← Stage 2: LLM (optional)
-│   │   ├── sandbox_engine.py        ← Stage 3: behavioral sandbox
+│   │   ├── sandbox_engine.py        ← Stage 3: text search in Docker
 │   │   └── meta_analyzer.py         ← FP-4 meta-analyzer
 │   └── rules/
 │       ├── yara/ave_rules.yar       ← YARA rules

@@ -175,7 +175,7 @@ Formula: `((cvss_base + aars) / 2) * thm * mitigation_factor`
 **YARAEngine** - binary/behavioral
 **SemgrepEngine** - structural
 **LLMEngine** — semantic, optional
-**SandboxEngine** — Docker behavioral, optional
+**SandboxEngine** - text search in Docker, optional
 **MagikaEngine** — ML file-type, optional
 **MetaAnalyzer** — FP-4 LLM filter, NOT a detection engine
 
