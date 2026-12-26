@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Optional
 
 from scanner.ave_meta import get_ave_meta
+from scanner.config import YARA_TIMEOUT_SEC
 from scanner.core.engine_ledger import error_code, report_degraded, report_ran
 from scanner.messages import Errors, Logs  # noqa: F401
 from scanner.models import DegradedReason, Finding, Severity
@@ -31,6 +32,13 @@ log = get_logger(__name__)
 
 YARA_RULES_PATH = Path(__file__).parent.parent / "rules" / "yara" / "ave_rules.yar"
 MAX_MATCH_LENGTH = 80
+
+
+def _is_yara_timeout(yara_module, error: Exception) -> bool:
+    """True when `error` is the library's timeout error. A module without that class (a test double)
+    never matches, so any other error is still reported as an engine error."""
+    timeout_error = getattr(yara_module, "TimeoutError", None)
+    return isinstance(timeout_error, type) and isinstance(error, timeout_error)
 
 
 def run_yara_scan(
@@ -95,7 +103,7 @@ def run_yara_scan(
             # (e.g. [ ] * ?) as glob wildcards
             path_obj = Path(scan_target)
             file_data = path_obj.read_bytes()
-            matches = rules.match(data=file_data)
+            matches = rules.match(data=file_data, timeout=YARA_TIMEOUT_SEC)
 
         except yara.SyntaxError as e:
             log.error(Logs.ENGINE_ERROR, "yara", file_path, type(e).__name__)
@@ -109,10 +117,17 @@ def run_yara_scan(
             return findings
 
         except Exception as e:  # nosec B110
-            log.error(Logs.ENGINE_ERROR, "yara", file_path, type(e).__name__)
-            report_degraded(
-                "yara", DegradedReason.ENGINE_ERROR, error_code(Errors.YARA_SCAN_FAILED)
-            )
+            if _is_yara_timeout(yara, e):
+                # The rules did not finish in time. No finding is given for the file, the engine is
+                # reported as degraded with the reason "timeout", and the file is REVIEW at best: a
+                # file that is slow for the rules must not be a way to look clean (issue #338).
+                log.warning(Logs.ENGINE_TIMEOUT, "yara", file_path, YARA_TIMEOUT_SEC)
+                report_degraded("yara", DegradedReason.TIMEOUT, error_code(Errors.SEMGREP_TIMEOUT))
+            else:
+                log.error(Logs.ENGINE_ERROR, "yara", file_path, type(e).__name__)
+                report_degraded(
+                    "yara", DegradedReason.ENGINE_ERROR, error_code(Errors.YARA_SCAN_FAILED)
+                )
             if tmp_path:
                 with contextlib.suppress(OSError):
                     os.unlink(tmp_path)

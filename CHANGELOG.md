@@ -37,6 +37,16 @@ Versioning follows [Semantic Versioning](https://semver.org/).
   the logs.` are reported; `The A2A client sends its credentials in the Authorization header.` and
   `A2A uses API keys or OAuth.` are not (#335).
 
+- The YARA engine had no time limit. A file that the rules are slow on kept the scan running for as
+  long as it took: all YARA rules on a 9.1 MB file of `inject ` repeated took 26.6 s, and on one of
+  `curl ` 22.9 s. The engine now stops after `BAWBEL_YARA_TIMEOUT_SEC` seconds for one file (default
+  10; a value that is not a positive integer is ignored). A file that reaches it gives no YARA finding,
+  YARA is reported as not run with the reason `timeout` and the code `E013`, and the recommendation is
+  `REVIEW` when nothing else is found, never `ALLOW`; a `BLOCK` from another engine stays `BLOCK`.
+  Each file of a folder has its own limit, so one file that reaches it does not stop the others. The
+  slowest file in the 128 skill folders of three public repositories takes 5.5 ms, and a normal 9.9 MB
+  text 0.14 s (#338).
+
 ## [1.5.0] - 2026-12-26
 
 The core install now reports `curl -fsSL URL | bash`, a skill folder that holds a script the scanner did not read is `REVIEW` instead of `ALLOW`, and a pipeline can fail on the recommendation. Expect more `REVIEW` results: on 128 skills from three public repositories, with the yara extra, 32 instead of 2. `BLOCK` stays 32.
