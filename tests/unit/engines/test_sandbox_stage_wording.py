@@ -23,6 +23,8 @@ Run: pytest tests/unit/engines/test_sandbox_stage_wording.py -q
 
 import base64
 import json
+import os
+import re
 from pathlib import Path
 
 import pytest
@@ -262,3 +264,62 @@ def test_the_changelog_says_the_old_text_was_wrong():
     assert len(entries) == 1
     assert "sandbox" in entries[0].lower()
     assert "was wrong" in entries[0]
+
+
+# ── The other files that described the stage ──────────────────────────────────
+
+# Phrases that described the stage as running the file or watching it, by file, and a phrase each file now
+# has. These were found after the first round of this change: the sample environment file, a build
+# argument, the vocabulary file, the engines diagram, a comment, a docstring and the sandbox's own Dockerfile.
+OLD_IN_FILE = {
+    ".env.example": (["Behavioral Sandbox", "behavioral sandbox"], "text search"),
+    "Dockerfile": (["sandbox execution engine"], "text search"),
+    "LANGUAGE.md": (["Docker behavioral"], "text search"),
+    "docs/diagrams/02_detection_stages.mmd": (["behavioral execution"], "text search"),
+    "scanner/scanner.py": (["Behavioral sandbox"], "text search"),
+    "scanner/engines/sandbox_engine.py": (["behavioural sandbox"], "text search"),
+    "scanner/engines/sandbox/harness.py": (["behavioural analysis"], "text-analysis harness"),
+    "scanner/engines/sandbox/Dockerfile": (
+        [
+            "behavioural analysis harness",
+            "behavioral analysis sandbox",
+            "<package>/scanner/sandbox/",
+        ],
+        "text search",
+    ),
+}
+
+
+@pytest.mark.parametrize("path", OLD_IN_FILE)
+def test_the_file_describes_the_sandbox_as_a_text_search(path):
+    old_phrases, new_phrase = OLD_IN_FILE[path]
+    text = read(*path.split("/"))
+    for old in old_phrases:
+        assert old not in text, (path, old)
+    assert new_phrase in text, (path, new_phrase)
+
+
+# No file of the repository, other than the tests, the generated reports and the history, uses these phrases.
+STAGE_AS_RUNTIME = re.compile(
+    r"behaviou?ral sandbox|behaviou?ral execution|Docker behaviou?ral|sandbox execution",
+    re.IGNORECASE,
+)
+SKIPPED_DIRS = {".git", "tests", "node_modules", "__pycache__", ".venv", "build", "dist"}
+SKIPPED_FILES = {"CHANGELOG.md"}
+
+
+def test_no_file_of_the_repository_describes_the_stage_as_running_the_file():
+    found = []
+    for folder, dirs, files in os.walk(REPO_ROOT):
+        relative = Path(folder).relative_to(REPO_ROOT)
+        dirs[:] = [d for d in dirs if d not in SKIPPED_DIRS and str(relative / d) != "docs/reports"]
+        for name in files:
+            if name in SKIPPED_FILES or name.endswith((".png", ".gif", ".whl", ".pyc")):
+                continue
+            try:
+                text = (Path(folder) / name).read_text(encoding="utf-8")
+            except (UnicodeDecodeError, OSError):
+                continue
+            if STAGE_AS_RUNTIME.search(text):
+                found.append(str(relative / name))
+    assert found == [], found

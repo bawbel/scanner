@@ -186,7 +186,7 @@ def _resolve_image() -> Optional[str]:
 
 def run_sandbox_scan(file_path: str, stripped_content: Optional[str] = None) -> list[Finding]:
     """
-    Stage 3 - behavioural sandbox scan.
+    Stage 3 - sandbox: a text search of the file inside a container (the file is not run).
 
     Args:
         file_path:        Original file path (used as fallback and for logging).

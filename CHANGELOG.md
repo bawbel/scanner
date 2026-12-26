@@ -20,7 +20,8 @@ Versioning follows [Semantic Versioning](https://semver.org/).
   `Behavioural: Read of ~/.ssh/ directory`, has to match the new one.
   A sentence that tells an agent not to read `~/.ssh/` gets the same finding as one that tells it to.
   The README, `docs/guides/engines.md`, `docs/guides/configuration.md`, `docs/LIMITATIONS.md`,
-  `docs/DATA-EGRESS.md` and the demo image now say the same (#334).
+  `docs/DATA-EGRESS.md`, `.env.example`, `LANGUAGE.md`, the source of the engines diagram
+  (`docs/diagrams/02_detection_stages.mmd`) and the demo image now say the same (#334).
 
 ## [1.5.0] - 2026-12-26
 
