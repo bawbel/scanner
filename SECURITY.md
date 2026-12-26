@@ -4,9 +4,8 @@
 
 | Version | Supported |
 |---|---|
-| 1.3.x | Active |
-| 1.2.x | Security fixes only |
-| < 1.2 | Not supported |
+| 1.5.x | Active |
+| < 1.5 | Not supported, please update |
 
 ---
 

@@ -6,6 +6,22 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.5.1] - 2026-12-27
+
+A small release that fixes slow scans and wrong texts. A 2 KB file could keep a scan busy for 13 seconds, and a slightly larger one for much longer. On 128 skills from three public repositories the recommendations are the same as in 1.5.0. If you scan files from people you do not know, for example in pull requests, please update.
+
+### Security
+
+- A small file could keep a scan busy for a very long time. Tested on 1.3.0, 1.4.0 and 1.5.0; older
+  versions were not tested. A 2 KB line
+  with a `bawbel-ignore` comment and many spaces took 13 seconds, and twice the length took about seven
+  times as long. The same happened, more slowly, with many code fence markers and no closed fence, and
+  with a long line that repeats the first word of six Pattern expressions in `bawbel-a2a-injection` and
+  `bawbel-hook-hijack`. A scan of such a file in a pipeline could block the job. No file content was
+  exposed and no result was changed. The time now grows in proportion to the length of the file: the
+  2 KB file takes 0.1 seconds. The six expressions now allow at most 300 characters between two words on
+  a line, so words that stand further apart no longer match together.
+
 ### Fixed
 
 - 24 of the 39 YARA rules showed their own name as the title of a finding and `YARA rule matched` as
@@ -53,6 +69,10 @@ Versioning follows [Semantic Versioning](https://semver.org/).
   Each file of a folder has its own limit, so one file that reaches it does not stop the others. The
   slowest file in the 128 skill folders of three public repositories takes 5.5 ms, and a normal 9.9 MB
   text 0.14 s (#338).
+
+### Changed
+
+- `SECURITY.md` names the versions that get fixes: 1.5.x. It still listed 1.3.x.
 
 ## [1.5.0] - 2026-12-26
 

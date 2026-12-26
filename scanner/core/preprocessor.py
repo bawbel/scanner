@@ -12,40 +12,60 @@ import re as _re
 
 from scanner.config import SUPPRESSION_COMMENT_MAX_CHARS
 
-_FENCE_RE = _re.compile(r"```[^\n]*\n(.*?)```", _re.DOTALL)
-_TILDE_RE = _re.compile(r"~~~[^\n]*\n(.*?)~~~", _re.DOTALL)
+
+def _fence_spans(content: str, marker: str) -> list[tuple[int, int, int]]:
+    """
+    The closed fences of `content`: start of the opening marker, start and end of the interior.
+
+    What:  a fence is the marker, the rest of its line, and everything up to the next marker.
+    Why:   as a regular expression this took a time that grows with the square of the length, on
+           a file with many markers and no closed fence.
+    How:   str.find from left to right. When a marker has no line break or no closing marker
+           after it, no later marker has one either, so the search ends there.
+
+    Sec:   INPUT - untrusted text of any shape; the time is in proportion to its length.
+    """
+    spans: list[tuple[int, int, int]] = []
+    start = content.find(marker)
+    while start != -1:
+        line_end = content.find("\n", start + len(marker))
+        if line_end == -1:
+            break
+        close = content.find(marker, line_end + 1)
+        if close == -1:
+            break
+        spans.append((start, line_end + 1, close))
+        start = content.find(marker, close + len(marker))
+    return spans
+
+
+def _blank_fences(content: str, marker: str) -> str:
+    """Replace the interior of each closed fence with its line breaks."""
+    pieces: list[str] = []
+    pos = 0
+    for _, start, end in _fence_spans(content, marker):
+        pieces.append(content[pos:start])
+        pieces.append("\n" * content.count("\n", start, end))
+        pos = end
+    pieces.append(content[pos:])
+    return "".join(pieces)
 
 
 def strip_code_fences(content: str) -> str:
     """Replace fenced code block interiors with blank lines, preserving line numbers."""
-
-    def _blank_backtick(m: _re.Match) -> str:
-        interior = m.group(1)
-        blank_lines = "\n" * interior.count("\n")
-        fence_open = m.group(0).split("\n")[0]
-        return fence_open + "\n" + blank_lines + "```"
-
-    def _blank_tilde(m: _re.Match) -> str:
-        interior = m.group(1)
-        blank_lines = "\n" * interior.count("\n")
-        fence_open = m.group(0).split("\n")[0]
-        return fence_open + "\n" + blank_lines + "~~~"
-
-    result = _FENCE_RE.sub(_blank_backtick, content)
-    result = _TILDE_RE.sub(_blank_tilde, result)
-    return result
+    return _blank_fences(_blank_fences(content, "```"), "~~~")
 
 
 def _fence_interiors(content: str) -> list[tuple[int, int]]:
     """
     The spans of `content` that `strip_code_fences` blanks, in the offsets of `content`.
 
-    The same two expressions in the same order, so a fence is exactly what is blanked today. The
-    second expression reads the text with the first one's interiors already gone, as it does in
+    The same two markers in the same order, so a fence is exactly what is blanked today. The
+    second search reads the text with the first one's interiors already gone, as it does in
     `strip_code_fences`; here they are masked with a character of the same width, so the spans of
     the second pass are still offsets of `content`.
     """
-    spans = [m.span(1) for m in _FENCE_RE.finditer(content)]
+    spans = [(start, end) for _, start, end in _fence_spans(content, "```")]
     if spans:
         masked: list[str] = []
         pos = 0
@@ -57,7 +77,7 @@ def _fence_interiors(content: str) -> list[tuple[int, int]]:
         content_after_first_pass = "".join(masked)
     else:
         content_after_first_pass = content
-    spans.extend(m.span(1) for m in _TILDE_RE.finditer(content_after_first_pass))
+    spans.extend((start, end) for _, start, end in _fence_spans(content_after_first_pass, "~~~"))
     spans.sort()
     merged: list[tuple[int, int]] = []
     for start, end in spans:

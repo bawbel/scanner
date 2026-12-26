@@ -784,7 +784,7 @@ repos:
         name: bawbel scan
         entry: python -m scanner.bawbel_pre_commit --fail-on-severity high
         language: python
-        additional_dependencies: ["bawbel-scanner==1.5.0"]
+        additional_dependencies: ["bawbel-scanner==1.5.1"]
         files: \.(md|json|ya?ml|txt)$
 ```
 
