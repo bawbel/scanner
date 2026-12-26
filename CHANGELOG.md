@@ -6,6 +6,23 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- The sandbox stage (stage 3, off unless `BAWBEL_SANDBOX_ENABLED=true`) was described, and its findings
+  were worded, as if it ran the scanned file and watched what it did. That text was wrong. The program
+  in the container reads the file as text and applies regular expressions to it: nothing is run, no
+  connection is made and no system call is traced. Finding titles now start with
+  `Sandbox text search:` and say what the text mentions, and descriptions say that the text was
+  searched and that the file was not run; they no longer say "Observed during sandbox execution".
+  In the findings that `ScanResult.to_dict()` returns, `detection_stage` is now `static_detection` and
+  `detection_layer` is `content`; they were empty. What matches, the severities and the rule ids are
+  not changed, so anything that matched the old title text, such as
+  `Behavioural: Read of ~/.ssh/ directory`, has to match the new one.
+  A sentence that tells an agent not to read `~/.ssh/` gets the same finding as one that tells it to.
+  The README, `docs/guides/engines.md`, `docs/guides/configuration.md`, `docs/LIMITATIONS.md`,
+  `docs/DATA-EGRESS.md`, `.env.example`, `LANGUAGE.md`, the source of the engines diagram
+  (`docs/diagrams/02_detection_stages.mmd`) and the demo image now say the same (#334).
+
 ## [1.5.0] - 2026-12-26
 
 The core install now reports `curl -fsSL URL | bash`, a skill folder that holds a script the scanner did not read is `REVIEW` instead of `ALLOW`, and a pipeline can fail on the recommendation. Expect more `REVIEW` results: on 128 skills from three public repositories, with the yara extra, 32 instead of 2. `BLOCK` stays 32.

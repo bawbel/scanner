@@ -18,7 +18,7 @@
 #   WITH_YARA=true      include YARA rules engine (default: false)
 #   WITH_SEMGREP=true   include Semgrep rules engine (~300MB, default: false)
 #   WITH_LLM=true       include LiteLLM semantic engine (default: false)
-#   WITH_SANDBOX=true   include sandbox execution engine (default: false)
+#   WITH_SANDBOX=true   include the sandbox engine, a text search in Docker (default: false)
 #   WITH_ALL=true       include all optional engines (default: false)
 #
 # ─────────────────────────────────────────────────────────────────────────────

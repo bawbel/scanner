@@ -135,9 +135,9 @@ export GEMINI_API_KEY=...
 bawbel scan ./skill.md
 ```
 
-### Stage 3: Behavioral Sandbox (optional)
+### Stage 3: Sandbox, a text search in a container (optional)
 
-Stage 3 runs the component inside an isolated Docker container.
+Stage 3 searches the text of the file inside an isolated Docker container. It does not run the file.
 Uses a **hybrid image strategy** - Hub cache, Hub pull, then local build fallback.
 Skips silently if Docker is not running.
 

@@ -203,7 +203,7 @@ LLM_TIMEOUT = int(os.environ.get("BAWBEL_LLM_TIMEOUT_SEC", "60"))
 LITELLM_LOCAL_COST_MAP_ENV = "LITELLM_LOCAL_MODEL_COST_MAP"
 
 
-# ── Stage 3: Behavioral sandbox (future) ──────────────────────────────────────
+# ── Stage 3: sandbox, a text search in a container ──────────────────────────────────────
 
 SANDBOX_ENABLED = os.environ.get("BAWBEL_SANDBOX_ENABLED", "false").lower() == "true"
 SANDBOX_TIMEOUT = int(os.environ.get("BAWBEL_SANDBOX_TIMEOUT_SEC", "120"))

@@ -18,7 +18,7 @@ No claim is made for an engine or a command that was not tested. A statement abo
 | Importing `litellm`, which the LLM stage, the meta-analyzer and `bawbel version` do when it is installed | Nothing, unless you set `LITELLM_LOCAL_MODEL_COST_MAP` to a value that allows it: the scanner sets it to `True` before it imports `litellm`, and keeps a value you set. `litellm` itself, with that variable unset or not `True`, requests its model price list, a public file, from `raw.githubusercontent.com`. No file content or path | VERIFIED with the real `litellm` and a local price-list URL |
 | The LLM stage | The whole file content, to the model provider you configure | VERIFIED with a stand-in for the provider library, NOT RUN against a provider |
 | The meta-analyzer (false-positive filter) | The file name, the directory of the file relative to the scanned directory (`.` for a file directly in it, never an absolute path), and for each reviewed finding its details and the lines around it, to the same provider. `BAWBEL_LLM_ENABLED=false` stops it | VERIFIED with a stand-in |
-| The sandbox stage | Not run. The code can pull a container image from a registry and runs the content in a container | CODE, NOT RUN |
+| The sandbox stage | Not run. The code can pull a container image from a registry and starts a container that reads the content as text; it does not run the file | CODE, NOT RUN |
 | `scan-server-card`, `ssc` and `conform` | A request to the URL, or to the MCP registry, that you name | CODE, NOT RUN |
 | The opt-in false-positive signal | Five fields, only to a URL you set, only from `bawbel accept` | CODE and VERIFIED that nothing is sent without the URL |
 
@@ -80,7 +80,7 @@ The scanner imports `litellm` in one place, `scanner/utils.py`, and sets `LITELL
 
 ## The sandbox stage
 
-Off unless `BAWBEL_SANDBOX_ENABLED=true`. Read from `scanner/engines/sandbox_engine.py` (CODE, NOT RUN: no Docker daemon was driven by the scanner here): it checks for a local image, otherwise runs `docker pull` for `bawbel/sandbox:latest` from the registry, otherwise builds one from the bundled Dockerfile. The content is passed into a container whose network is `none` unless `BAWBEL_SANDBOX_NETWORK` says otherwise. An image pull sends the image name and the usual registry requests.
+Off unless `BAWBEL_SANDBOX_ENABLED=true`. Read from `scanner/engines/sandbox_engine.py` (CODE, NOT RUN: no Docker daemon was driven by the scanner here): it checks for a local image, otherwise runs `docker pull` for `bawbel/sandbox:latest` from the registry, otherwise builds one from the bundled Dockerfile. The file is mounted read-only into a container whose network is `none` unless `BAWBEL_SANDBOX_NETWORK` says otherwise, and a harness in the container reads it as text; it does not run the file. An image pull sends the image name and the usual registry requests.
 
 ## Commands that fetch by design
 
