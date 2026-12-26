@@ -21,7 +21,9 @@ These tests pin:
   - what did not change: the rule ids, the severities, the number of findings, and the findings of the golden
     fixture
 
-The text is only read by the scanner. Nothing here is run.
+Most of these tests do not need the yara library: they give the engine a stand-in module (the way
+test_yara_engine.py does) and read the metadata of the shipped rules from the rule file. They run in
+the core install that the CI job for coverage uses. The real scan, JSON and SARIF tests need yara.
 
 Run: pytest tests/unit/engines/test_yara_finding_text.py -q
 """
@@ -30,7 +32,10 @@ import importlib.util
 import io
 import json
 import re
+import sys
+import types
 from pathlib import Path
+from unittest.mock import patch
 
 import pytest
 from click.testing import CliRunner
@@ -69,6 +74,15 @@ class FakeRules:
         return self.matches
 
 
+def fake_yara(matches):
+    """A stand-in for the yara module: compile() gives rules whose match() returns these matches."""
+    module = types.ModuleType("yara")
+    module.compile = lambda *args, **kwargs: FakeRules(matches)
+    module.SyntaxError = type("SyntaxError", (Exception,), {})
+    module.TimeoutError = type("TimeoutError", (Exception,), {})
+    return module
+
+
 @pytest.fixture
 def text_file(tmp_path):
     path = tmp_path / "SKILL.md"
@@ -76,41 +90,40 @@ def text_file(tmp_path):
     return path
 
 
-def findings_for(monkeypatch, path, matches):
+def findings_for(path, matches):
     """The findings `run_yara_scan` makes from these matches, with the library replaced."""
-    import yara
-
-    monkeypatch.setattr(yara, "compile", lambda *a, **k: FakeRules(matches))
-    return yara_engine.run_yara_scan(str(path))
+    with patch.dict(sys.modules, {"yara": fake_yara(matches)}):
+        return yara_engine.run_yara_scan(str(path))
 
 
-def one(monkeypatch, path, meta, rule="AVE_Example"):
-    (finding,) = findings_for(monkeypatch, path, [FakeMatch(rule, meta)])
+def one(path, meta, rule="AVE_Example"):
+    (finding,) = findings_for(path, [FakeMatch(rule, meta)])
     return finding
+
+
+def rule_metas():
+    """The `meta:` block of every rule of the shipped file, read as text: {rule name: {key: value}}."""
+    text = RULE_FILE.read_text(encoding="utf-8")
+    metas = {}
+    for block in re.split(r"(?m)^(?=rule \w)", text):
+        name = re.match(r"rule (\w+)", block)
+        if not name:
+            continue
+        meta_text = block.split("meta:", 1)[1].split("strings:", 1)[0]
+        metas[name.group(1)] = dict(re.findall(r'(?m)^\s*(\w+)\s*=\s*"([^"]*)"', meta_text))
+    return metas
 
 
 # ── Every rule of the shipped file ─────────────────────────────────────────────
 
 
 @pytest.fixture(scope="module")
-def shipped():
+def shipped(tmp_path_factory):
     """(meta by rule name, finding by rule name): every rule of the shipped file, matched once."""
-    yara = pytest.importorskip("yara")
-    rules = list(yara.compile(filepath=str(RULE_FILE)))
-    metas = {r.identifier: dict(r.meta) for r in rules}
-    import tempfile
-
-    with tempfile.TemporaryDirectory() as folder:
-        path = Path(folder) / "SKILL.md"
-        path.write_text(FRONT + "Format the notes.\n", encoding="utf-8")
-        original = yara.compile
-        yara.compile = lambda *a, **k: FakeRules(
-            [FakeMatch(name, meta) for name, meta in metas.items()]
-        )
-        try:
-            found = yara_engine.run_yara_scan(str(path))
-        finally:
-            yara.compile = original
+    metas = rule_metas()
+    path = tmp_path_factory.mktemp("shipped") / "SKILL.md"
+    path.write_text(FRONT + "Format the notes.\n", encoding="utf-8")
+    found = findings_for(path, [FakeMatch(name, meta) for name, meta in metas.items()])
     return metas, {f.rule_id: f for f in found}
 
 
@@ -118,7 +131,6 @@ def test_the_rule_file_has_39_rules():
     assert len(RULE_NAMES) == 39
 
 
-@needs_yara
 @pytest.mark.parametrize("name", RULE_NAMES)
 def test_the_title_is_not_the_name_of_the_rule(shipped, name):
     metas, found = shipped
@@ -126,7 +138,6 @@ def test_the_title_is_not_the_name_of_the_rule(shipped, name):
     assert found[name].title == (metas[name].get("title") or metas[name].get("description"))[:80]
 
 
-@needs_yara
 @pytest.mark.parametrize("name", RULE_NAMES)
 def test_the_description_is_not_yara_rule_matched(shipped, name):
     metas, found = shipped
@@ -134,7 +145,6 @@ def test_the_description_is_not_yara_rule_matched(shipped, name):
     assert found[name].description == (metas[name].get("description") or metas[name].get("title"))
 
 
-@needs_yara
 def test_24_rules_have_only_a_title_and_15_only_a_description(shipped):
     metas, _ = shipped
     only_title = [n for n, m in metas.items() if m.get("title") and not m.get("description")]
@@ -142,7 +152,6 @@ def test_24_rules_have_only_a_title_and_15_only_a_description(shipped):
     assert (len(only_title), len(only_description)) == (24, 15)
 
 
-@needs_yara
 def test_every_rule_gives_one_finding_with_its_own_id_and_severity(shipped):
     metas, found = shipped
     assert sorted(found) == sorted(RULE_NAMES)
@@ -155,25 +164,21 @@ def test_every_rule_gives_one_finding_with_its_own_id_and_severity(shipped):
 # ── The order of the fields ────────────────────────────────────────────────────
 
 
-@needs_yara
-def test_the_title_comes_from_title_when_there_is_one(monkeypatch, text_file):
-    f = one(monkeypatch, text_file, {"title": "The title", "description": "The description"})
+def test_the_title_comes_from_title_when_there_is_one(text_file):
+    f = one(text_file, {"title": "The title", "description": "The description"})
     assert (f.title, f.description) == ("The title", "The description")
 
 
-@needs_yara
-def test_a_rule_with_only_a_title_uses_it_for_both_texts(monkeypatch, text_file):
-    f = one(monkeypatch, text_file, {"title": "Only a title"})
+def test_a_rule_with_only_a_title_uses_it_for_both_texts(text_file):
+    f = one(text_file, {"title": "Only a title"})
     assert (f.title, f.description) == ("Only a title", "Only a title")
 
 
-@needs_yara
-def test_a_rule_with_only_a_description_uses_it_for_both_texts(monkeypatch, text_file):
-    f = one(monkeypatch, text_file, {"description": "Only a description"})
+def test_a_rule_with_only_a_description_uses_it_for_both_texts(text_file):
+    f = one(text_file, {"description": "Only a description"})
     assert (f.title, f.description) == ("Only a description", "Only a description")
 
 
-@needs_yara
 @pytest.mark.parametrize(
     "meta,expected",
     [
@@ -182,21 +187,19 @@ def test_a_rule_with_only_a_description_uses_it_for_both_texts(monkeypatch, text
         ({"title": "", "description": ""}, ("AVE_Example", "YARA rule matched")),
     ],
 )
-def test_an_empty_field_counts_as_absent(monkeypatch, text_file, meta, expected):
-    f = one(monkeypatch, text_file, meta)
+def test_an_empty_field_counts_as_absent(text_file, meta, expected):
+    f = one(text_file, meta)
     assert (f.title, f.description) == expected
 
 
-@needs_yara
-def test_a_rule_with_no_meta_at_all_falls_back_to_its_name(monkeypatch, text_file):
-    f = one(monkeypatch, text_file, None)
+def test_a_rule_with_no_meta_at_all_falls_back_to_its_name(text_file):
+    f = one(text_file, None)
     assert (f.title, f.description) == ("AVE_Example", "YARA rule matched")
 
 
-@needs_yara
-def test_a_long_title_is_cut_at_80_characters_and_the_description_is_whole(monkeypatch, text_file):
+def test_a_long_title_is_cut_at_80_characters_and_the_description_is_whole(text_file):
     long_text = "x" * 120
-    f = one(monkeypatch, text_file, {"title": long_text})
+    f = one(text_file, {"title": long_text})
     assert f.title == "x" * 80 and f.description == long_text
 
 
