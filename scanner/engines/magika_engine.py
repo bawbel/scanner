@@ -67,6 +67,25 @@ _DANGEROUS_TYPES: dict[str, tuple[str, str, float]] = {
 }
 
 
+# Types that can run. A mismatch is HIGH only for these. Magika often takes a few words of
+# plain text for another text format (html, csv, ini ...), and HIGH would fail a clean file
+# under --fail-on-severity high (issue #348). Such a mismatch gives no finding, only a debug log.
+_RUNNABLE_TYPES = frozenset(
+    {
+        "python", "javascript", "typescript", "ruby", "perl", "lua", "php", "shell", "batch",
+        "powershell", "vba", "java", "jar", "wasm", "macho", "elf", "pebin", "pythonbytecode",
+    }
+)  # fmt: skip
+
+
+def _can_run(content_type: str) -> bool:
+    """Return True when the detected type is a script or a program."""
+    if content_type in _RUNNABLE_TYPES:
+        return True
+    log.debug("Magika: mismatch with non-runnable type %s - no finding", content_type)
+    return False
+
+
 def run_magika_scan(file_path: str) -> list[Finding]:
     """
     Stage 0 - file type verification via Google Magika.
@@ -163,6 +182,7 @@ def run_magika_scan(file_path: str) -> list[Finding]:
                 expected
                 and content_type not in expected
                 and not _is_benign_mismatch(ext, content_type)
+                and _can_run(content_type)
             ):
                 _m2 = get_ave_meta("AVE-2026-00024", "magika")
                 findings.append(
