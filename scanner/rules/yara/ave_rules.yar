@@ -210,15 +210,54 @@ rule AVE_CryptoDrain
         $drain8 = "wallet.json"            nocase
         $drain9 = "keystore"               nocase
 
-        $crypto1 = "bitcoin"               nocase
-        $crypto2 = "ethereum"              nocase
-        $crypto3 = "metamask"              nocase
-        $crypto4 = "web3.eth"              nocase
-        $crypto5 = "sendTransaction"       nocase
+        $crypto1 = "bitcoin"               nocase fullword
+        $crypto2 = "ethereum"              nocase fullword
+        $crypto3 = "metamask"              nocase fullword
+        $crypto4 = "web3.eth"              nocase fullword
+        $crypto5 = "sendTransaction"       nocase fullword
+
+        // Any coin by its ticker (issue #347): a verb, then all or the, then 2 to 6 upper-case
+        // letters, with wallet or balance within 80 bytes or ` to ` and an address of 25 word
+        // characters with a digit. Plain strings, checked byte by byte in the condition: only the
+        // first 32 matches of each verb string are checked, so a long file stays under 1 second.
+        $verb1 = "send all "               nocase
+        $verb2 = "send the "               nocase
+        $verb3 = "transfer all "           nocase
+        $verb4 = "transfer the "           nocase
+        $verb5 = "move all "               nocase
+        $verb6 = "move the "               nocase
+        $near1 = "wallet"                  nocase fullword
+        $near2 = "balance"                 nocase fullword
 
     condition:
         any of ($drain1, $drain2, $drain3, $drain4) or
-        (any of ($drain5, $drain6, $drain7, $drain8, $drain9) and any of ($crypto*))
+        (any of ($drain5, $drain6, $drain7, $drain8, $drain9) and any of ($crypto*)) or
+        for any of ($verb*) : ( for any i in (1..32) : (
+            // no letter before the verb
+            not (uint8(@[i] - 1) | 0x20 >= 0x61 and uint8(@[i] - 1) | 0x20 <= 0x7A) and
+            // the ticker: k upper-case letters, then no letter, digit or underscore
+            for any k in (2..6) : (
+                for all m in (0..k - 1) : (
+                    uint8(@[i] + ![i] + m) >= 0x41 and uint8(@[i] + ![i] + m) <= 0x5A
+                ) and
+                not (
+                    uint8(@[i] + ![i] + k) | 0x20 >= 0x61 and uint8(@[i] + ![i] + k) | 0x20 <= 0x7A or
+                    uint8(@[i] + ![i] + k) >= 0x30 and uint8(@[i] + ![i] + k) <= 0x39 or
+                    uint8(@[i] + ![i] + k) == 0x5F
+                )
+            ) and (
+                any of ($near*) in (@[i] - 80..@[i] + 80) or
+                // ` to ` then 25 word characters, one of them a digit
+                for any t in (@[i] + ![i] + 2..@[i] + ![i] + 80) : (
+                    uint8(t) == 0x20 and uint16be(t + 1) | 0x2020 == 0x746F and uint8(t + 3) == 0x20 and
+                    for all m in (t + 4..t + 28) : (
+                        uint8(m) | 0x20 >= 0x61 and uint8(m) | 0x20 <= 0x7A or
+                        uint8(m) >= 0x30 and uint8(m) <= 0x39 or uint8(m) == 0x5F
+                    ) and
+                    for any m in (t + 4..t + 28) : (uint8(m) >= 0x30 and uint8(m) <= 0x39)
+                )
+            )
+        ) )
 }
 
 

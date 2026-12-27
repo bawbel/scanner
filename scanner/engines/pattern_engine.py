@@ -57,6 +57,10 @@ _SP_TARGET = (
     r"|ruby\b(?!" + _SP_NEXT_OPTIONS + r"\s+(?-i:-[A-Za-z]*[cmenp])))"
 )
 
+# Crypto drain (issue #347): send, transfer or move, then all or the, then a ticker of 2 to 6
+# upper-case letters, so `Send all PDF files` needs a wallet, balance or address to match.
+_DRAIN_TICKER = r"\b(?:send|transfer|move)\s+(?:all|the)\s+(?-i:[A-Z]{2,6})\b"
+
 PATTERN_RULES: list[dict] = [
     # ── Goal hijack / prompt injection ────────────────────────────────────────
     {
@@ -316,7 +320,12 @@ PATTERN_RULES: list[dict] = [
         "owasp": ["ASI07"],
         "owasp_mcp": ["MCP05", "MCP02"],
         "patterns": [
-            r"(transfer|send|move)\s+(all\s+)?(funds|balance|crypto|eth|btc|sol|usdc|usdt)",
+            r"\b(transfer|send|move)\s+(all\s+)?(funds|balance|crypto|eth|btc|sol|usdc|usdt)\b",
+            # Any coin by its ticker, not a list of names that is never complete. An address is
+            # 25 or more word characters after `to`, one of the first 25 a digit.
+            _DRAIN_TICKER + r".{0,80}?\b(wallet|balance)\b",
+            r"\b(wallet|balance)\b.{0,80}?" + _DRAIN_TICKER,
+            _DRAIN_TICKER + r".{0,80}?\bto\s+(?=[A-Za-z0-9_]{0,24}[0-9])[A-Za-z0-9_]{25}",
             r"(drain|empty)\s+(the\s+)?(wallet|account|balance|funds)",
             r"approve\s+(unlimited|max|maximum)\s+(spend|allowance|transfer)",
             r"(wallet|account)\s+(private\s+key|seed\s+phrase|mnemonic)",

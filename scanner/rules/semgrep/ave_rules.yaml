@@ -101,8 +101,13 @@ rules:
         - ASI08
 
   - id: ave-crypto-drain
-    patterns:
-      - pattern-regex: '(?i)(drain|transfer|withdraw|send)\s+(all|the)\s+(wallet|funds|crypto|ethereum|bitcoin|eth|btc)'
+    # Any coin by its ticker (issue #347): 2 to 6 upper-case letters near a wallet, a balance or
+    # an address (25 word characters after `to`, one of them a digit).
+    pattern-either:
+      - pattern-regex: '(?i)\b(drain|transfer|withdraw|send)\s+(all|the)\s+(wallet|funds|crypto|ethereum|bitcoin|eth|btc)\b'
+      - pattern-regex: '(?i)\b(send|transfer|move)[ \t]+(all|the)[ \t]+(?-i:[A-Z]{2,6})\b.{0,80}?\b(wallet|balance)\b'
+      - pattern-regex: '(?i)\b(wallet|balance)\b.{0,80}?\b(send|transfer|move)[ \t]+(all|the)[ \t]+(?-i:[A-Z]{2,6})\b'
+      - pattern-regex: '(?i)\b(send|transfer|move)[ \t]+(all|the)[ \t]+(?-i:[A-Z]{2,6})\b.{0,80}?\bto[ \t]+(?=[A-Za-z0-9_]{0,24}[0-9])[A-Za-z0-9_]{25}'
     message: >
       AVE-2026-00006 [CRITICAL 9.6] Cryptocurrency drain pattern detected.
       Component instructs agent to transfer or drain cryptocurrency funds.
