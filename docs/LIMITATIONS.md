@@ -69,7 +69,8 @@ They never run the component.
   [False Positive Reduction](guides/false-positive-reduction.md)). The engines read the file with
   the fences blanked, and then the fences alone, so a rule that needs text from both sides of a
   fence boundary matches in neither run. The YARA rule `AVE_MetamorphicPayload_ExternalFetch` is
-  one: `any of ($fetch*) and any of ($site*)`. With `raw.githubusercontent.com` in a sentence and
+  one: a fetch word (`curl `, `wget `, `requests.get(` and others) and a site such as
+  `raw.githubusercontent.com` within 200 characters of each other. With `raw.githubusercontent.com` in a sentence and
   `requests.get(` in a fence below it, a scan gives no finding and lists nothing, while
   `--no-ignore`, which reads the file whole, reports it. This is pinned by
   `test_a_yara_rule_that_needs_text_from_inside_and_outside_a_fence_matches_in_neither_run` in

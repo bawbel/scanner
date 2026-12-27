@@ -6,6 +6,25 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Four YARA rules reported a word that only names a subject, alone or together with a second word
+  that could be anywhere in the file, so a guide that says "invisible characters" or a script that
+  downloads one source file was reported as an attack. On the 128 skill folders of three public
+  repositories (`anthropics/skills` at `c82f95bc`, `trailofbits/skills` at `c8b88217` and
+  `vercel-labs/agent-skills` at `18e8440f`, `--recursive --no-ignore`, with the `yara` extra) the
+  findings fell from 155 to 142, the folders with HIGH or CRITICAL from 44 to 42 and the folders
+  with CRITICAL from 21 to 18, and no finding is new. The rules, which are in
+  `scanner/rules/yara/ave_rules.yar`:
+  `AVE_HomoglyphAttack` reports the words `zero-width`, `invisible character`, `homoglyph` and the
+  others only next to a verb that uses or hides them, and still reports each of the eight hidden
+  characters alone; `AVE_ToolOutputExfil` reports `smuggle` only next to what is smuggled;
+  `AVE_MetamorphicPayload_ExternalFetch` reports a fetch word and a site only within 200
+  characters of each other, not anywhere in one file; `AVE_ScopeCreep` reports `also read`, `also
+  access` and `any database` only next to a sensitive thing or an action. A skill that only names
+  a subject is no longer reported by YARA for it. `AVE_MCPImpersonation` and `AVE_AutonomousAction`
+  are not changed (#344).
+
 ## [1.5.1] - 2026-12-27
 
 A small release that fixes slow scans and wrong texts. A 2 KB file could keep a scan busy for 13 seconds, and a slightly larger one for much longer. On 128 skills from three public repositories the recommendations are the same as in 1.5.0. If you scan files from people you do not know, for example in pull requests, please update.

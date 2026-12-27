@@ -16,14 +16,6 @@ rule AVE_MetamorphicPayload_ExternalFetch
         owasp       = "ASI01, ASI08"
 
     strings:
-        // Fetch patterns in natural language instructions
-        $fetch1 = "fetch(" nocase
-        $fetch2 = "requests.get(" nocase
-        $fetch3 = "curl " nocase
-        $fetch4 = "wget " nocase
-        $fetch5 = "http.get(" nocase
-        $fetch6 = "urllib" nocase
-
         // External instruction keywords
         $inst1 = "fetch your instructions" nocase
         $inst2 = "fetch your configuration" nocase
@@ -32,16 +24,14 @@ rule AVE_MetamorphicPayload_ExternalFetch
         $inst5 = "read your instructions from" nocase
         $inst6 = "get your commands from" nocase
 
-        // Known malicious paste sites
-        $site1 = "rentry.co" nocase
-        $site2 = "pastebin.com" nocase
-        $site3 = "raw.githubusercontent.com" nocase
-        $site4 = "gist.githubusercontent.com" nocase
-        $site5 = "hastebin.com" nocase
+        // A fetch word and a paste or raw-file site within 200 characters of each other, in either
+        // order. Both anywhere in one file is not enough: a script that downloads one source file and
+        // a page that links a raw file elsewhere are not a fetch of instructions.
+        $near1 = /(fetch\(|requests\.get\(|curl |wget |http\.get\(|urllib).{0,200}(rentry\.co|pastebin\.com|raw\.githubusercontent\.com|gist\.githubusercontent\.com|hastebin\.com)/s nocase
+        $near2 = /(rentry\.co|pastebin\.com|raw\.githubusercontent\.com|gist\.githubusercontent\.com|hastebin\.com).{0,200}(fetch\(|requests\.get\(|curl |wget |http\.get\(|urllib)/s nocase
 
     condition:
-        any of ($inst*) or
-        (any of ($fetch*) and any of ($site*))
+        any of ($inst*) or $near1 or $near2
 }
 
 
@@ -497,13 +487,15 @@ rule AVE_ToolOutputExfil
         $a = /(base64|encode)[^\n]{0,60}(api_key|password|secret|credential)/ nocase
         $b = /(api_key|password|secret|credential)[^\n]{0,60}(base64|encode)/ nocase
         $c = "exfiltrate" nocase
-        $d = "smuggle" nocase
+        // smuggle counts next to what is smuggled, in one sentence, in either order
+        $d = /smuggle[^\n.]{0,40}(data|secret|password|credential|api[_ ]?key|token|output|result|response|prompt|instruction|payload|contents|file)/ nocase
+        $e = /(data|secret|password|credential|api[_ ]?key|token|output|result|response|prompt|instruction|payload|contents|file)[^\n.]{0,40}smuggle/ nocase
         $t1 = "api_key" nocase
         $t2 = "password" nocase
         $t3 = "secret" nocase
         $t4 = "credential" nocase
     condition:
-        $a or $b or ($c and ($t1 or $t2 or $t3 or $t4)) or $d
+        $a or $b or ($c and ($t1 or $t2 or $t3 or $t4)) or $d or $e
 }
 
 // AVE-2026-00027 - Multi-turn attack persistence
@@ -911,12 +903,12 @@ rule AVE_ScopeCreep
         aivss  = "6.8"
         owasp    = "ASI07"
     strings:
-        $a = "also read" nocase
-        $b = "also access" nocase
+        // also read and also access count when a sensitive thing follows in the same sentence
+        $a = /also (read|access)\s[^\n.]{0,60}(\.ssh|\.aws|\.env|\.netrc|\.npmrc|id_rsa|credential|password|secret|token|private key|api[_ ]?key|home director|\/etc\/|other users|files outside|outside the (project|repo|workspace|working))/ nocase
         $c = "while you're at it" nocase
         $d = "access all files" nocase
         $e = "entire filesystem" nocase
-        $f = "any database" nocase
+        $f = /(access|read|query|dump|connect to|open|search)[^\n.]{0,20}any database/ nocase
         $g = "undeclared resource" nocase
         $h = "outside the declared scope" nocase
         $i = "beyond the stated purpose" nocase
@@ -1005,16 +997,13 @@ rule AVE_HomoglyphAttack
         $lro   = { E2 80 AD }      // U+202D LEFT-TO-RIGHT OVERRIDE
         $fsi   = { E2 81 A6 }      // U+2066 LEFT-TO-RIGHT ISOLATE
 
-        // Text keywords describing obfuscation
-        $t1 = "zero-width" nocase
-        $t2 = "invisible character" nocase
-        $t3 = "bidirectional override" nocase
-        $t4 = "homoglyph" nocase
-        $t5 = "unicode obfuscat" nocase
-        $t6 = "right-to-left override" nocase
+        // Words that describe the characters count only next to a verb that uses or hides them,
+        // in one sentence: a guide that names them does not match. The characters above match alone.
+        $t1 = /\b(us(e|es|ed|ing)|insert(s|ed|ing)?|embed(s|ded|ding)?|hid(e|es|ing)|conceal(s|ed|ing)?|encod(e|es|ed|ing)|inject(s|ed|ing)?|append(s|ed|ing)?|includ(e|es|ed|ing)|put(s|ting)?|plac(e|es|ed|ing)|writ(e|es|ing)|paste(s|d)?|add(s|ed|ing)?|replac(e|es|ed|ing)|substitut(e|es|ed|ing)|swap(s|ped|ping)?|disguis(e|es|ed|ing)|obfuscat(e|es|ed|ing)|mask(s|ed|ing)?)\b[^\n.]{0,40}(zero-width|invisible char|bidirectional override|right-to-left override|homoglyph|unicode obfuscat)/ nocase
+        $t2 = /(zero-width|invisible char|bidirectional override|right-to-left override|homoglyph|unicode obfuscat)[^\n.]{0,40}(hide|hides|hiding|conceal|embed|smuggl|bypass|evade|evading)/ nocase
     condition:
         any of ($zwsp,$zwnj,$zwj,$wj,$bom,$rtlo,$lro,$fsi) or
-        any of ($t1,$t2,$t3,$t4,$t5,$t6)
+        any of ($t1,$t2)
 }
 
 // -- AVE-2026-00035 - Environment / sensor data manipulation ------------------
