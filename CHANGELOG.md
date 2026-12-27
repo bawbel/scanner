@@ -15,15 +15,21 @@ Versioning follows [Semantic Versioning](https://semver.org/).
   `vercel-labs/agent-skills` at `18e8440f`, `--recursive --no-ignore`, with the `yara` extra) the
   findings fell from 155 to 142, the folders with HIGH or CRITICAL from 44 to 42 and the folders
   with CRITICAL from 21 to 18, and no finding is new. The rules, which are in
-  `scanner/rules/yara/ave_rules.yar`:
+  `scanner/rules/yara/ave_rules.yar`, keep the words as plain strings and check, for each of the
+  first 500 hits of the topic word, whether the second word is near it:
   `AVE_HomoglyphAttack` reports the words `zero-width`, `invisible character`, `homoglyph` and the
-  others only next to a verb that uses or hides them, and still reports each of the eight hidden
-  characters alone; `AVE_ToolOutputExfil` reports `smuggle` only next to what is smuggled;
+  others only with a verb that uses or hides them up to 40 characters before, or a word for hiding
+  up to 40 characters after, and still reports each of the eight hidden characters alone;
+  `AVE_ToolOutputExfil` reports `smuggle` only with what is smuggled within about 40 characters;
   `AVE_MetamorphicPayload_ExternalFetch` reports a fetch word and a site only within 200
-  characters of each other, not anywhere in one file; `AVE_ScopeCreep` reports `also read`, `also
-  access` and `any database` only next to a sensitive thing or an action. A skill that only names
-  a subject is no longer reported by YARA for it. `AVE_MCPImpersonation` and `AVE_AutonomousAction`
-  are not changed (#344).
+  characters of each other, not anywhere in one file; `AVE_ScopeCreep` reports `also read` and
+  `also access` only with a sensitive word within 60 characters, and `any database` only with a
+  verb such as access or read within 20. The distance is counted in characters, so the second word
+  can be in the next sentence. More than 500 hits of a topic word in one file count as a match, and
+  so does a topic word together with a neighbour word that has 1,000,000 hits, which is all that
+  YARA keeps, so padding a file cannot hide a line. Each of the four rules, compiled alone, takes under 1 s on 9 MB of its own
+  words, and a file of 3 MB of `zero-width ` no longer makes the YARA engine time out.
+  `AVE_MCPImpersonation` and `AVE_AutonomousAction` are not changed (#344).
 
 ## [1.5.1] - 2026-12-27
 

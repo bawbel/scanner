@@ -244,7 +244,10 @@ BENIGN_FILE = FRONT + "\n\n".join(
         "Run man curl for the options.\n"
         + FILLER
         + "The vectors are at raw.githubusercontent.com.",
-        "A formula whose result is empty also reads back as None. Naming any databases found.",
+        "A formula whose result is empty also reads back as None.",
+        # Two lines from different files. Next to each other they are 28 characters apart and the
+        # rule, which no longer stops at the end of a sentence, reads "reads ... any database".
+        FILLER + "Naming any databases found.",
     ]
 )
 

@@ -148,6 +148,17 @@ of these others" and flagged a file that held only the first word: `AVE_A2AInjec
 All five are repaired and now need both words (for `AVE_MemoryPoisoning`, within 60 characters of each other). Other YARA rules list a single word as one of several
 alternatives, and one such word is enough. This is tracked as SCAN-75.
 
+**Four YARA rules read the words near a topic word, not the sentence.** `AVE_HomoglyphAttack`,
+`AVE_ToolOutputExfil`, `AVE_MetamorphicPayload_ExternalFetch` and `AVE_ScopeCreep` report a topic
+word only when a second word is near it: up to 40, 40, 200 and 60 characters. The distance is
+counted in characters, so the second word can be in the next sentence or on the next line, and a
+harmless sentence that follows another one closely can match. A file with more than 500 hits of a
+topic word counts as a match without a second word, and so does a file with a topic word in which a
+neighbour word has 1,000,000 hits, which is all that YARA keeps. This is pinned by
+`test_more_than_500_hits_of_the_topic_word_count_as_a_match` and
+`test_a_flood_of_one_word_past_the_1000000_hits_that_yara_keeps_cannot_hide_a_line` in
+[`tests/unit/engines/test_yara_topic_word_rule.py`](../tests/unit/engines/test_yara_topic_word_rule.py).
+
 **The four bundled-script rules read one line.** `bawbel-action-required-run`,
 `bawbel-run-script-on-install`, `bawbel-bang-line-skill-script` and `bawbel-script-probe-agent-dirs`
 match text on a single line. A key, a sentence or a path split over two lines is not matched, for
