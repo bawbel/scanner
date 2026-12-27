@@ -6,6 +6,13 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- The YARA engine compiled its rule file again for every file it scanned. It now compiles the rules
+  once, on first use, and keeps them for the rest of the process (#346). A compile that fails is not
+  kept, so every file still reports the YARA engine as degraded with `E010`. The time limit for each
+  file is unchanged.
+
 ## [1.5.1] - 2026-12-27
 
 A small release that fixes slow scans and wrong texts. A 2 KB file could keep a scan busy for 13 seconds, and a slightly larger one for much longer. On 128 skills from three public repositories the recommendations are the same as in 1.5.0. If you scan files from people you do not know, for example in pull requests, please update.
