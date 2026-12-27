@@ -24,8 +24,11 @@ log = get_logger(__name__)
 
 NO_IGNORE: bool = os.environ.get("BAWBEL_NO_IGNORE", "false").lower() == "true"
 
+# The comment up to its colon, or to its end when it names no rule. The rule ids are cut out with
+# str.partition and not in this expression: a lazy group between runs of whitespace takes a time
+# that grows with the cube of the length of the line.
 _INLINE_PATTERN = re.compile(
-    r"(?:<!--|#|//)\s*bawbel-ignore" r"(?:\s*:\s*(.*?)\s*)?" r"\s*(?:-->|$)",
+    r"(?:<!--|#|//)\s*bawbel-ignore\s*(?:(:)|-->|$)",
     re.IGNORECASE,
 )
 _BLOCK_START_PATTERN = re.compile(
@@ -106,7 +109,7 @@ def _parse_inline(lines: list[str]) -> dict[int, Optional[list[str]]]:
     for i, line in enumerate(lines, start=1):
         m = _INLINE_PATTERN.search(line)
         if m:
-            raw_ids = m.group(1)
+            raw_ids = line[m.end() :].partition("-->")[0].strip() if m.group(1) else ""
             if raw_ids:
                 ids = [s.strip() for s in re.split(r"[,\s]+", raw_ids) if s.strip()]
                 result[i] = ids

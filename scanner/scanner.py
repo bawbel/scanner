@@ -268,7 +268,7 @@ def scan(file_path: str, no_ignore: bool = False, scan_root: str | None = None) 
             findings.extend(run_llm_scan(engine_content))
             fenced_findings = _scan_fenced_text(path, fenced, semgrep_fenced)
 
-        # ── Stage 3: Behavioral sandbox ───────────────────────────────────────
+        # ── Stage 3: Sandbox, a text search in a container ────────────────────
         if SANDBOX_ENABLED:
             if is_docker_available():
                 sandbox_findings = run_sandbox_scan(str(path), stripped_content=stripped)

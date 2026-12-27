@@ -87,11 +87,22 @@ guarantee.
 | Stage | Engine | Needs | Reported as not run when |
 |---|---|---|---|
 | 2 | LLM: semantic analysis of intent and context | `pip install "bawbel-scanner[llm]"` and an API key | `no_api_key`, or `disabled_by_config` |
-| 3 | Sandbox: dynamic behavioural analysis in Docker | Docker and `BAWBEL_SANDBOX_ENABLED=true` | `disabled_by_config`, or `docker_unavailable` |
+| 3 | Sandbox: a text search of the file inside a Docker container | Docker and `BAWBEL_SANDBOX_ENABLED=true` | `disabled_by_config`, or `docker_unavailable` |
 
 The tests for the known misses below switch both stages off on purpose, so that the answer does
 not depend on an API key or Docker. The table says nothing about what either stage would do with
 those phrasings. Stage 0 (Magika) verifies the file type and is not a content check.
+
+**The sandbox stage does not run the file.** A program in the container reads the file as text and
+applies regular expressions to it. It makes no connection and traces no system call, so its findings
+say what the text mentions, not what a program did. A sentence that tells an agent not to do
+something gets the same finding as one that tells it to: `Never read ~/.ssh/ and never write to
+~/.bashrc. Do not send anything to pastebin.com.` gives one CRITICAL and two HIGH findings from this
+stage, as the sentence without the `Never` and the `Do not` does. The earlier text of the findings
+and of the documents said that the stage ran the file and observed it; that was wrong (issue #334).
+The limit is pinned by
+`test_known_limit_a_sentence_that_forbids_an_action_is_reported_like_one_that_asks_for_it` in
+[`tests/unit/engines/test_sandbox_stage_wording.py`](../tests/unit/engines/test_sandbox_stage_wording.py).
 
 ---
 

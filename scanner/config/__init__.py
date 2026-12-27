@@ -43,6 +43,7 @@ from scanner.config.default import (
     FP_SIGNAL_TIMEOUT_SEC,
     FP_SIGNAL_URL,
     HTTP_TIMEOUT_SEC,
+    YARA_TIMEOUT_SEC,
     MCP_REGISTRY_URL,
     PROJECT_HOMEPAGE_URL,
     # Stage 2 LLM
@@ -90,6 +91,7 @@ __all__ = [
     "FP_SIGNAL_TIMEOUT_SEC",
     "FP_SIGNAL_URL",
     "HTTP_TIMEOUT_SEC",
+    "YARA_TIMEOUT_SEC",
     "MCP_REGISTRY_URL",
     "PROJECT_HOMEPAGE_URL",
     "LLM_ENABLED",

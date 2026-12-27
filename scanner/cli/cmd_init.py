@@ -141,7 +141,7 @@ def init_cmd(path: str) -> None:
             "confidence:",
             "  threshold: 0.80            # findings below this are suppressed",
             "",
-            "# Uncomment to enable Stage 3 behavioral sandbox:",
+            "# Uncomment to enable Stage 3, a text search inside a Docker container:",
             "# sandbox:",
             "#   enabled: true",
             "#   image: default",

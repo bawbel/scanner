@@ -7,7 +7,7 @@ flowchart TD
         S["Semgrep\n41 structural rules\noptional"]
         L["LLM\nsemantic analysis\noptional"]
         M["Magika\ncontent-type check\noptional"]
-        SB["Sandbox\nbehavioral execution\noptional"]
+        SB["Sandbox\ntext search in Docker\noptional"]
     end
 
     P & Y & S & L & M & SB --> MERGE[Merge and deduplicate]

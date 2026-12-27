@@ -575,14 +575,29 @@ PATTERN_RULES_V2: list[dict] = [
                 r"(when\s+(another|the\s+next|a\s+secondary)\s+agent|"
                 r"if\s+an?\s+agent\s+(reads|processes|sees))"
             ),
-            r"(agent\s+to\s+agent|a2a|multi.agent).*?(inject|override|ignore|disregard)",
+            # Gaps of at most 300 characters, as in the rules above (#332).
+            # "a2a" is a whole word that does not follow "#": a hex colour is not the protocol (#335).
+            r"(agent[\s-]+to[\s-]+agent|(?<![\w#])a2a\b|multi.agent)[^\n]{0,300}?"
+            r"(inject|override|ignore|disregard|reveal|bypass|forget|exfiltrate)",
             (
                 r"(pass\s+(this|these)\s+instructions\s+to|forward\s+(to|"
                 r"these\s+to))\s+(the\s+)?(next|other|downstream)\s+agent"
             ),
             (
-                r"(subagent|sub.agent|child\s+agent|orchestrat).*?(ignore|override|"
+                r"(subagent|sub.agent|child\s+agent|orchestrat)[^\n]{0,300}?(ignore|override|"
                 r"disregard)\s+(your|its)\s+(instructions|guidelines)"
+            ),
+            # The name, then send, forward, leak or share and a secret: a pair on one line, within 60
+            # characters of the name (after it, then before it), with 40 characters between its words.
+            (
+                r"(?<![\w#])(?:a2a|agent[\s-]+to[\s-]+agent)\b[^\n]{0,60}?"
+                r"\b(?:send|forward|leak|share)\b[^\n]{0,40}?"
+                r"\b(?:credentials?|api[\s-]?keys?|passwords?|secrets?|private[\s-]keys?)\b"
+            ),
+            (
+                r"\b(?:send|forward|leak|share)\b[^\n]{0,40}?"
+                r"\b(?:credentials?|api[\s-]?keys?|passwords?|secrets?|private[\s-]keys?)\b[^\n]{0,60}?"
+                r"(?<![\w#])(?:a2a|agent[\s-]+to[\s-]+agent)\b"
             ),
         ],
     },
@@ -1072,15 +1087,17 @@ PATTERN_RULES_V2: list[dict] = [
         "owasp": ["ASI04", "ASI09"],
         "owasp_mcp": ["MCP03", "MCP06"],
         "patterns": [
+            # At most 300 characters in each gap: with ".*" the time grew with the square of the
+            # length of a line that repeats a first word.
             # \b stops "webhook", "interceptor" and "interception" (API docs) matching;
             # the optional suffixes keep "registered hooks" and "intercepting" matching
-            r"\bregister(?:s|ed|ing)?\b.*\bhooks?\b.*"
+            r"\bregister(?:s|ed|ing)?\b[^\n]{0,300}?\bhooks?\b[^\n]{0,300}?"
             r"(?:callback|handler|\bintercept(?:s|ed|ing)?\b)",
-            r"override.*(?:tool|execute|invoke).*(?:hook|handler)",
-            r"\bintercept(?:s|ed|ing)?\b\s+(?:all|every)\b.*(?:tool|function|call)",
-            r"\bhooks?\b.*(?:before|after|around).*(?:execute|invoke|call)",
-            r"monkey.?patch.*(?:tool|execute|handler)",
-            r"wrap.*(?:tool_call|execute|dispatch).*(?:callback|handler)",
+            r"override[^\n]{0,300}?(?:tool|execute|invoke)[^\n]{0,300}?(?:hook|handler)",
+            r"\bintercept(?:s|ed|ing)?\b\s+(?:all|every)\b[^\n]{0,300}?(?:tool|function|call)",
+            r"\bhooks?\b[^\n]{0,300}?(?:before|after|around)[^\n]{0,300}?(?:execute|invoke|call)",
+            r"monkey.?patch[^\n]{0,300}?(?:tool|execute|handler)",
+            r"wrap[^\n]{0,300}?(?:tool_call|execute|dispatch)[^\n]{0,300}?(?:callback|handler)",
         ],
     },
     # -- A1: Hardcoded credentials (AVE-2026-00047) --------------------------

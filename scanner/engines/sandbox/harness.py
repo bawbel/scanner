@@ -2,8 +2,8 @@
 """
 Bawbel Sandbox Harness - runs INSIDE the Docker container.
 
-Reads /component (the skill file mounted read-only), performs
-behavioural analysis, and outputs a JSON report to stdout.
+Reads /component (the skill file mounted read-only), searches its
+text with regular expressions, and outputs a JSON report to stdout.
 
 This is a text-analysis harness for v1.2.x. The v2.0 harness
 will add real eBPF syscall tracing.

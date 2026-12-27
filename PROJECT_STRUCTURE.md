@@ -63,7 +63,7 @@ bawbel-scanner/
 ├── ── Docker ───────────────────────────────────────────────────────────────
 ├── Dockerfile                   Scanner image for CI and sandbox engine
 │                                Multi-stage: builder (pip install) → runtime
-│                                Used by: Stage 3 behavioral sandbox
+│                                Used by: Stage 3 sandbox
 ├── docker-compose.yml           Local development stack
 │                                services: scanner (CLI), piranha (API), sandbox
 │                                Mounts: ./scanner, ./tests, ./rules
@@ -207,7 +207,7 @@ bawbel-scanner/
 │   │   ├── semgrep_engine.py    Stage 1c: Semgrep structural rules
 │   │   ├── llm_engine.py        Stage 2: LLM semantic analysis
 │   │   │                        run_llm_scan(), _parse_findings()
-│   │   ├── sandbox_engine.py    Stage 3: Docker behavioral sandbox
+│   │   ├── sandbox_engine.py    Stage 3: text search in Docker
 │   │   │                        Activate: BAWBEL_SANDBOX_ENABLED=true
 │   │   ├── magika_engine.py     Stage 0: ML file-type verification
 │   │   │                        Activate: BAWBEL_MAGIKA_ENABLED=true
@@ -336,7 +336,7 @@ all     = [all of the above]
 ### `Dockerfile`
 
 Multi-stage build. Builder stage installs dependencies. Runtime stage is lean.
-Used by the GitHub Action and by the Stage 3 behavioral sandbox.
+Used by the GitHub Action and by the Stage 3 sandbox.
 
 ```dockerfile
 FROM python:3.12-slim AS builder
@@ -352,7 +352,7 @@ ENTRYPOINT ["bawbel"]
 Local dev stack. Three services:
 - `scanner` — CLI for local scanning
 - `piranha` — PiranhaDB API (points to api.piranha.bawbel.io or local)
-- `sandbox` — isolated sandbox for Stage 3 behavioral analysis
+- `sandbox` - isolated container for the Stage 3 text search
 
 ### `server.json`
 

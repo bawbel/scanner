@@ -22,8 +22,8 @@ Current engines:
     semgrep  — Semgrep rules, requires semgrep CLI          (scanner/engines/semgrep_engine.py)
     llm      — LLM semantic analysis, requires API key      (scanner/engines/llm_engine.py)
 
-Planned engines:
-    sandbox  — Behavioral sandbox, requires Docker + eBPF   (scanner/engines/sandbox_engine.py)
+Optional, off by default:
+    sandbox  - Text search inside a Docker container    (scanner/engines/sandbox_engine.py)
 """
 
 from scanner.engines.pattern_engine import run_pattern_scan

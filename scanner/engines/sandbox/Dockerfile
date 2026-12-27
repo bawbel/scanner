@@ -6,15 +6,15 @@
 #   3. BAWBEL_SANDBOX_IMAGE=local (force local build)
 #
 # Built automatically by bawbel on first use.
-# Rebuild: docker build -t bawbel/sandbox:local <package>/scanner/sandbox/
+# Rebuild: docker build -t bawbel/sandbox:local <package>/scanner/engines/sandbox/
 #
-# v1.2.x: text-based behavioural analysis harness
+# v1.2.x: text-analysis harness, a text search; the file is not run
 # v2.0:   adds real eBPF syscall tracing
 
 FROM python:3.12-alpine
 
 LABEL org.opencontainers.image.title="Bawbel Sandbox" \
-      org.opencontainers.image.description="Bawbel Stage 3 behavioral analysis sandbox" \
+      org.opencontainers.image.description="Bawbel Stage 3 sandbox: a text search in a container" \
       org.opencontainers.image.url="https://bawbel.io" \
       org.opencontainers.image.source="https://github.com/bawbel/scanner" \
       org.opencontainers.image.licenses="Apache-2.0" \

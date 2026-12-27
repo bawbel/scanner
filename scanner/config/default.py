@@ -170,6 +170,13 @@ def env_int(var: str, default: int, minimum: int = 1) -> int:
 # Outbound HTTP: one timeout for server-card fetches and MCP registry lookups.
 HTTP_TIMEOUT_SEC = env_int("BAWBEL_HTTP_TIMEOUT_SEC", 10)
 
+# YARA: the seconds that all YARA rules may take for one file (one call of rules.match). A file that takes
+# longer makes the engine degraded with reason "timeout", and the file is REVIEW at best, never ALLOW.
+# Measured on the 2,516 text files of the three pinned skill repositories: the slowest file takes 5.5 ms and a
+# normal 9.9 MB text 0.14 s, so 10 s is 70 times the second. A 9.1 MB file of one repeated word takes 10 s to
+# 27 s (issue #338).
+YARA_TIMEOUT_SEC = env_int("BAWBEL_YARA_TIMEOUT_SEC", 10)
+
 # AVE records. Findings link to {AVE_API_URL}/records/{ave_id} as ave_url and
 # piranha_url (same value until 2.0).
 AVE_API_URL = env_http_url("BAWBEL_AVE_API_URL") or AVE_API_URL_DEFAULT
@@ -203,7 +210,7 @@ LLM_TIMEOUT = int(os.environ.get("BAWBEL_LLM_TIMEOUT_SEC", "60"))
 LITELLM_LOCAL_COST_MAP_ENV = "LITELLM_LOCAL_MODEL_COST_MAP"
 
 
-# ── Stage 3: Behavioral sandbox (future) ──────────────────────────────────────
+# ── Stage 3: sandbox, a text search in a container ──────────────────────────────────────
 
 SANDBOX_ENABLED = os.environ.get("BAWBEL_SANDBOX_ENABLED", "false").lower() == "true"
 SANDBOX_TIMEOUT = int(os.environ.get("BAWBEL_SANDBOX_TIMEOUT_SEC", "120"))

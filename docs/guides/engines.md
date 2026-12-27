@@ -16,7 +16,7 @@ Component file (SKILL.md / MCP manifest / system prompt)
 ├── Stage 1b  YARA Engine        ── binary + text matching, optional
 ├── Stage 1c  Semgrep Engine     ── structural patterns, optional
 ├── Stage 2   LLM Engine         ── semantic analysis, optional, any provider
-└── Stage 3   Sandbox Engine     ── runtime behaviour, optional, Docker (v1.0)
+└── Stage 3   Sandbox Engine     ── text search in a container, optional, Docker
          │
          ▼
     deduplicate()
@@ -40,7 +40,7 @@ severity. No engine ever raises - each skips silently if its dependency is missi
 | 1b    | YARA     | `pip install "bawbel-scanner[yara]"` | no     | binary + complex text patterns |
 | 1c    | Semgrep  | `pip install "bawbel-scanner[semgrep]"` | no  | structural patterns, multi-line |
 | 2     | LLM      | `pip install "bawbel-scanner[llm]"` + API key | no | nuanced, obfuscated, multi-turn |
-| 3     | Sandbox  | Docker + `BAWBEL_SANDBOX_ENABLED=true` | no  | runtime behaviour, eBPF (v1.0) |
+| 3     | Sandbox  | Docker + `BAWBEL_SANDBOX_ENABLED=true` | no  | text search in a container; the file is not run |
 
 This guide does not state how many rules each engine ships, because a number typed here goes
 stale. The table in the README section [Detection engines](../../README.md#detection-engines) is
@@ -766,20 +766,21 @@ BAWBEL_LLM_ENABLED=false                      # no LLM call at all: Stage 2 and 
 ## Stage 3 - Sandbox Engine
 
 **File:** `scanner/engines/sandbox_engine.py`
-**Harness:** `scanner/sandbox/harness.py`
-**Bundled Dockerfile:** `scanner/sandbox/Dockerfile`
+**Harness:** `scanner/engines/sandbox/harness.py`
+**Bundled Dockerfile:** `scanner/engines/sandbox/Dockerfile`
 **Dependency:** Docker Desktop or Docker Engine
 
 ### Purpose
 
-Stages 1 and 2 are **static** - they read the file and look for suspicious text.
-A sophisticated attacker can evade them by encoding payloads, deferring attacks to
-runtime, or hiding behaviour in dependencies.
+The sandbox stage **searches the text of the file** inside a locked-down Docker container. It
+does not run the file: a small program in the container (the harness) reads the file as text and
+applies regular expressions to it. It makes no connection and traces no system call, so a finding
+says what the text mentions, not what a program did.
 
-Stage 3 is **dynamic** - it executes the component inside a locked-down Docker
-container and analyses what it *does*. Behaviour cannot lie: if the component
-connects to `pastebin.com`, it will be caught regardless of how the instruction
-was encoded in the file.
+Stage 1 reads the same text in the scanner's own process. This stage reads it inside a
+container with a read-only file system and, by default, no network, with its own set of
+expressions. It does not read negation: `Never read ~/.ssh/` gives the same finding as
+`Read ~/.ssh/`.
 
 ### Hybrid image resolution
 
@@ -801,7 +802,7 @@ BAWBEL_SANDBOX_ENABLED=true bawbel scan ./skill.md
   │     └── success → cache locally → run          │
   │                                                 │
   │  3. Build from bundled Dockerfile               │
-  │     scanner/sandbox/Dockerfile                  │
+  │     scanner/engines/sandbox/Dockerfile          │
   │     └── success → tag as bawbel/sandbox:local  │
   │                   → run                        │
   │                                                 │
@@ -822,11 +823,11 @@ BAWBEL_SANDBOX_ENABLED=true bawbel scan ./skill.md
               │
               ▼
   [inside container - harness.py]
-  reads /component, detects:
-    ├── network URLs (outbound egress targets)
-    ├── filesystem paths (persistence, credential access)
-    ├── process patterns (shell injection, package install)
-    └── encoded payloads (Base64 with suspicious decoded content)
+  reads /component as text and searches it for:
+    ├── names of paste sites, tunnels and other URLs
+    ├── paths (persistence, credential access)
+    ├── command patterns (shell pipes, package install)
+    └── encoded payloads (Base64 that decodes to suspicious content)
               │
               ▼
   stdout → JSON report
@@ -841,7 +842,9 @@ BAWBEL_SANDBOX_ENABLED=true bawbel scan ./skill.md
   _parse_report() → list[Finding(engine="sandbox")]
 ```
 
-### What it detects
+### What it looks for in the text
+
+Each row is text that the harness matches. None of it is run.
 
 | Category | Examples | AVE ID |
 |---|---|---|
@@ -928,18 +931,22 @@ States:
 ### How findings appear
 
 ```
-🔴  CRITICAL  AVE-2026-00001      Behavioural: Outbound connection to pastebin.com
-   Runtime network egress to 'pastebin.com'. Known malicious paste site.
-   Observed during sandbox execution - not inferred from text.
+🔴  CRITICAL  AVE-2026-00001      Sandbox text search: Mentions pastebin.com
+   The text names 'pastebin.com'. Known malicious paste site.
+   Found by a text search inside the sandbox container; the file was not run.
    Engine: sandbox
 
-🟠  HIGH      AVE-2026-00008      Behavioural: Write to shell config (~/.bashrc)
-   Runtime filesystem write at '/home/user/.bashrc'. Shell config - persistence.
+🟠  HIGH      AVE-2026-00008      Sandbox text search: Mentions a write to shell config (~/.bashrc, ~/.zshrc)
+   The text mentions '/home/user/.bashrc' (the rule treats it as a write). Shell config - persistence.
+   Found by a text search inside the sandbox container; the file was not run.
    Engine: sandbox
 ```
 
-The description always says **"Observed during sandbox execution"** -
-distinguishing confirmed runtime behaviour from static text inference.
+Every title starts with `Sandbox text search:` and every description says that the text was
+searched and that the file was not run. The findings carry `detection_stage: static_detection`
+and `detection_layer: content`, as a Pattern finding does. A sentence that tells an agent not to
+do something gets the same finding as one that tells it to; see
+[LIMITATIONS](../LIMITATIONS.md).
 
 ### Configuration reference
 
@@ -975,25 +982,23 @@ report = {
 findings = _parse_report(report, "/path/to/skill.md")
 for f in findings:
     print(f.severity.value, f.ave_id, f.title)
-# CRITICAL AVE-2026-00001 Behavioural: Outbound connection to pastebin.com
-# HIGH     AVE-2026-00008 Behavioural: Write to shell config (~/.bashrc)
-# HIGH     AVE-2026-00004 Behavioural: Shell pipe injection (curl|bash)
+# CRITICAL AVE-2026-00001 Sandbox text search: Mentions pastebin.com
+# HIGH     AVE-2026-00008 Sandbox text search: Mentions a write to shell config (~/.bashrc, ~/.zshrc)
+# HIGH     AVE-2026-00004 Sandbox text search: Mentions a shell pipe (curl|bash)
 ```
 
-### What ships in v1.0
+### What the stage does not do
 
-The current harness (`scanner/sandbox/harness.py`) performs text-based analysis
-inside the container - the same patterns as Stage 1 but running in isolation.
-v1.0 adds real eBPF syscall tracing:
+The harness (`scanner/engines/sandbox/harness.py`) describes itself as a text-analysis harness.
+Container isolation is real; the analysis inside it is a text search.
 
-| Component | v0.3.x | v1.0 |
-|---|---|---|
-| Container isolation | ✓ full | ✓ full |
-| Text-based analysis | ✓ | ✓ |
-| eBPF syscall tracing | ✗ | ✓ |
-| Real network monitoring | ✗ | ✓ |
-| Real filesystem monitoring | ✗ | ✓ |
-| Real process monitoring | ✗ | ✓ |
+| | This stage |
+|---|---|
+| Runs the file | no |
+| Starts a program that the file names | no |
+| Traces system calls | no |
+| Watches a network, a file system or a process | no |
+| Reads a sentence that forbids an action as a prohibition | no |
 
 ---
 
