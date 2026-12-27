@@ -19,7 +19,7 @@ and, where the rule keeps a feature that the change must not lose, that feature.
 
 Not changed here, and not tested here: AVE_MCPImpersonation and AVE_AutonomousAction (see the issue).
 
-Run: pytest tests/unit/engines/test_yara_topic_word_rules.py -q
+Run: pytest tests/unit/engines/test_yara_topic_word_rule.py -q
 """
 
 import importlib.util
