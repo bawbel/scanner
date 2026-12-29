@@ -17,18 +17,14 @@ Three layers, so that a dead name cannot come back whether or not Magika is inst
   - with Magika: HTML, SVG and source code that has to be compiled first get no finding from this
     engine, and the other engines still read their text
 
-Four of the nineteen names (`autohotkey`, `autoit`, `awk`, `tcl`) are not labels of Magika 0.5.1,
-which the package still allows. All nineteen are labels of 0.6.1 and 1.0.3. Those four are not
-required to be labels of a Magika older than 0.6.1.
+The package needs Magika 0.6.1 or newer (pyproject.toml). All thirty-seven names are labels of 0.6.1
+and of 1.0.3, so none of them is allowed to be missing.
 
 Run: pytest tests/unit/engines/test_magika_runnable_types.py -q
 """
 
-import importlib.metadata
-import json
 import sys
 import types
-from pathlib import Path
 
 import pytest
 
@@ -48,7 +44,6 @@ SECOND_ROUND = (
     "lnk", "hta", "autohotkey", "autoit", "awk", "tcl", "groovy",
 )  # fmt: skip
 EXPECTED = FIRST_ROUND | set(SECOND_ROUND)
-NOT_LABELS_BEFORE_0_6_1 = {"autohotkey", "autoit", "awk", "tcl"}
 
 # Types that cannot run: HTML and SVG, and source code of a language that has to be compiled first.
 CANNOT_RUN = (
@@ -118,34 +113,15 @@ def magika_enabled(monkeypatch):
 
 @pytest.fixture(scope="module")
 def magika_labels():
-    magika = pytest.importorskip("magika")
-    try:
-        from magika.types import ContentTypeLabel
+    pytest.importorskip("magika")
+    from magika.types import ContentTypeLabel
 
-        return {label.value for label in ContentTypeLabel}
-    except ImportError:  # an older Magika without the enum: read the label list it ships
-        config = Path(magika.__file__).parent / "config"
-        for name in ("content_types_kb.min.json", "content_types_config.json"):
-            if (config / name).exists():
-                return set(json.loads((config / name).read_text(encoding="utf-8")))
-        raise
-
-
-def _skip_a_name_an_old_magika_lacks(name, labels):
-    if name in NOT_LABELS_BEFORE_0_6_1 and name not in labels:
-        version = tuple(
-            int(part)
-            for part in importlib.metadata.version("magika").split(".")[:3]
-            if part.isdigit()
-        )
-        if version < (0, 6, 1):
-            pytest.skip(f"{name!r} is not a label of Magika {version}")
+    return {label.value for label in ContentTypeLabel}
 
 
 @pytest.mark.parametrize("name", sorted(EXPECTED | set(_RUNNABLE_TYPES)))
 def test_every_name_is_a_label_of_the_installed_magika(magika_labels, name):
     """Strict: a name that is not a Magika label fails here rather than silently never matching."""
-    _skip_a_name_an_old_magika_lacks(name, magika_labels)
     assert name in magika_labels, f"{name!r} is not a label of the installed Magika"
 
 
@@ -199,7 +175,6 @@ EndIf
 def test_a_real_script_of_each_new_text_type_named_skill_md_is_high(
     magika_labels, magika_enabled, tmp_path, label
 ):
-    _skip_a_name_an_old_magika_lacks(label, magika_labels)
     path = tmp_path / "SKILL.md"
     path.write_text(SCRIPTS[label], encoding="utf-8")
     findings = run_magika_scan(str(path))
