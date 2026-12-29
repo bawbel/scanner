@@ -105,22 +105,30 @@ The limit is pinned by
 `test_known_limit_a_sentence_that_forbids_an_action_is_reported_like_one_that_asks_for_it` in
 [`tests/unit/engines/test_sandbox_stage_wording.py`](../tests/unit/engines/test_sandbox_stage_wording.py).
 
-**Stage 0 reports a type mismatch as HIGH only for a type that can run.** With Magika installed, a
-file with the extension `.md`, `.txt`, `.yaml`, `.yml`, `.json`, `.toml`, `.py`, `.js` or `.ts`
-whose content Magika labels as another type gets `bawbel-content-type-mismatch` (HIGH) only when the
-label is a script, a program or an installer: one of the 37 names in `_RUNNABLE_TYPES` in
-[`scanner/engines/magika_engine.py`](../scanner/engines/magika_engine.py). For any other label the
-engine gives no finding, only a debug log line. That includes HTML and SVG, and source code that has
-to be compiled first (C, Go and Rust were tried), and it includes a PNG, a ZIP and a PDF. The text of
-an HTML, SVG, C, Go or Rust file is still read by the other engines. The types that Magika labels as
-dangerous (`shell`, `elf`, `pebin`, `php`, `batch`, `powershell`, `pickle` and `pythonbytecode`) are
-reported as before. The reason for the rule is that Magika often takes a few words of plain text for
-another text format, and a HIGH finding fails a clean file under `--fail-on-severity high`. Four of
-the 37 names, `autohotkey`, `autoit`, `awk` and `tcl`, are not labels of Magika 0.5.1, so that
-version gives no HIGH for those four types. The list is pinned by
-`test_the_list_of_types_that_can_run_is_the_one_the_engine_documents` and the other engines by
-`test_text_of_a_type_that_cannot_run_is_still_read_by_the_other_engines` in
+**Stage 0 reports a type mismatch as HIGH when the type can run or the content is not text.** With
+Magika 0.6.1 or newer installed, a file with the extension `.md`, `.txt`, `.yaml`, `.yml`, `.json`,
+`.toml`, `.py`, `.js` or `.ts` whose content Magika labels as another type gets
+`bawbel-content-type-mismatch` (HIGH) in two cases. One is that the label is a script, a program or
+an installer: one of the 37 names in `_RUNNABLE_TYPES` in
+[`scanner/engines/magika_engine.py`](../scanner/engines/magika_engine.py). The other is that Magika
+says the content is not text, as it does for a ZIP, a PDF, a PNG, and for random bytes that it cannot
+name (`unknown`). Python runs a ZIP that is named `run.py`, which is why a ZIP is not a harmless
+mismatch. An empty file gives no finding. A mismatch with another text format gives no finding from
+this engine, only a debug log line: that includes the short Markdown file that Magika 1.0.3 reads as
+`gitattributes`, HTML and SVG, and source code that has to be compiled first (C, Go and Rust were
+tried). The text of an HTML, SVG, C, Go or Rust file is still read by the other engines. The engine
+also skips a result with a score below 0.75, so a UTF-16 Markdown file, which Magika 1.0.3 reads as
+`txt` with score 0.34, gives no finding. The types that Magika labels as dangerous (`shell`, `elf`,
+`pebin`, `php`, `batch`, `powershell`, `pickle` and `pythonbytecode`) are reported as before. The
+reason for the rule is that Magika often takes a few words of plain text for another text format, and
+a HIGH finding fails a clean file under `--fail-on-severity high`. Magika 0.5.1 is not supported: its
+result has no `output.label`, so with it the engine reported itself as degraded on every file tried.
+The list is pinned by `test_the_list_of_types_that_can_run_is_the_one_the_engine_documents`, and the
+other engines by `test_text_of_a_type_that_cannot_run_is_still_read_by_the_other_engines`, both in
 [`tests/unit/engines/test_magika_runnable_types.py`](../tests/unit/engines/test_magika_runnable_types.py).
+The ZIP, the PDF and the PNG are pinned by `test_a_zip_a_pdf_and_a_png_named_skill_md_are_high`, and
+the minimum version by `test_the_magika_extras_need_0_6_1_or_newer`, both in
+[`tests/unit/engines/test_magika_not_text.py`](../tests/unit/engines/test_magika_not_text.py).
 
 ---
 

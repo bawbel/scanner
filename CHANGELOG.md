@@ -40,15 +40,21 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 - With the `magika` extra installed, a short clean Markdown file (`# Hi` and `format text`, which
   Magika 1.0.3 reads as `gitattributes`) got a HIGH `bawbel-content-type-mismatch`, which fails it
-  under `--fail-on-severity high`. The engine now reports a mismatch as HIGH only when Magika
-  labels the content as a script, a program or an installer: one of 37 types, listed in
-  `_RUNNABLE_TYPES` in `scanner/engines/magika_engine.py`. A file with a skill extension that
-  Magika labels as any other type no longer gets HIGH from this engine. Tried with Magika 1.0.3:
-  the short Markdown file, HTML, SVG, C, Go, Rust, a PNG, a ZIP and a PDF named `SKILL.md`. Python,
-  JavaScript, awk, Tcl, Groovy, AutoHotkey and AutoIt files named `SKILL.md` are still HIGH, and
-  the dangerous types (`shell`, `elf`, `pebin`, `php`, `batch`, `powershell`, `pickle` and
-  `pythonbytecode`) are reported as before. The other engines still read the text of an HTML, SVG,
-  C, Go or Rust file. `docs/LIMITATIONS.md` says what the engine does not report (#348).
+  under `--fail-on-severity high`. The engine now reports a mismatch as HIGH when Magika labels the
+  content as a script, a program or an installer (37 types, listed in `_RUNNABLE_TYPES` in
+  `scanner/engines/magika_engine.py`), or says that the content is not text. Python runs a ZIP that
+  is named `run.py`, so a ZIP, a PDF and a PNG named `SKILL.md` are still HIGH, and so is a file of
+  random bytes that Magika cannot name (`unknown`), which had no finding before. A mismatch with
+  another text format no longer gets HIGH, and an empty file gets no finding. Tried with Magika
+  1.0.3 and 0.6.1, each file named `SKILL.md`: the short Markdown file, HTML, SVG, C, Go, Rust and a
+  UTF-16 Markdown file give no finding; Python, JavaScript, awk, Tcl, Groovy, AutoHotkey and AutoIt
+  files are still HIGH, and the dangerous types (`shell`, `elf`, `pebin`, `php`, `batch`,
+  `powershell`, `pickle` and `pythonbytecode`) are reported as before. The other engines still read
+  the text of an HTML, SVG, C, Go or Rust file. The `magika` and `all` extras now need
+  `magika>=0.6.1`. Magika 0.5.1, which they allowed, does not work with the engine: it names the
+  label `output.ct_label` and has no `output.label`, no `output.is_text` and no `score` on the
+  result, so each of the three files tried reported the Magika engine as degraded (`engine_error`)
+  and got no finding. `docs/LIMITATIONS.md` says what the engine does not report (#348).
 
 ## [1.5.1] - 2026-12-27
 
