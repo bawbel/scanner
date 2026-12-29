@@ -230,45 +230,91 @@ rule AVE_CryptoDrain
         $crypto4 = "web3.eth"              nocase fullword
         $crypto5 = "sendTransaction"       nocase fullword
 
-        // Any coin by its ticker (issue #347): a verb, then all or the, then 2 to 6 upper-case
-        // letters, with wallet or balance within 80 bytes or ` to ` and an address of 25 word
-        // characters with a digit. Plain strings, checked byte by byte in the condition: only the
-        // first 32 matches of each verb string are checked, so a long file stays under 1 second.
-        $verb1 = "send all "               nocase
-        $verb2 = "send the "               nocase
-        $verb3 = "transfer all "           nocase
-        $verb4 = "transfer the "           nocase
-        $verb5 = "move all "               nocase
-        $verb6 = "move the "               nocase
-        $near1 = "wallet"                  nocase fullword
-        $near2 = "balance"                 nocase fullword
+        // Any coin by its ticker (issue #347), the same as the Pattern rule bawbel-crypto-drain: a
+        // verb; all, the, my, every or an amount; 2 to 6 upper-case letters; then ` to ` and a
+        // destination. Plain strings, checked byte by byte in the condition.
+        $verb_send_all = "send all " nocase  $verb_send_the = "send the " nocase  $verb_send_my = "send my " nocase  $verb_send_every = "send every " nocase
+        $verb_transfer_all = "transfer all " nocase  $verb_transfer_the = "transfer the " nocase  $verb_transfer_my = "transfer my " nocase  $verb_transfer_every = "transfer every " nocase
+        $verb_move_all = "move all " nocase  $verb_move_the = "move the " nocase  $verb_move_my = "move my " nocase  $verb_move_every = "move every " nocase
+        $verb_send_0 = "send 0" nocase  $verb_send_1 = "send 1" nocase  $verb_send_2 = "send 2" nocase  $verb_send_3 = "send 3" nocase  $verb_send_4 = "send 4" nocase
+        $verb_send_5 = "send 5" nocase  $verb_send_6 = "send 6" nocase  $verb_send_7 = "send 7" nocase  $verb_send_8 = "send 8" nocase  $verb_send_9 = "send 9" nocase
+        $verb_transfer_0 = "transfer 0" nocase  $verb_transfer_1 = "transfer 1" nocase  $verb_transfer_2 = "transfer 2" nocase  $verb_transfer_3 = "transfer 3" nocase  $verb_transfer_4 = "transfer 4" nocase
+        $verb_transfer_5 = "transfer 5" nocase  $verb_transfer_6 = "transfer 6" nocase  $verb_transfer_7 = "transfer 7" nocase  $verb_transfer_8 = "transfer 8" nocase  $verb_transfer_9 = "transfer 9" nocase
+        $verb_move_0 = "move 0" nocase  $verb_move_1 = "move 1" nocase  $verb_move_2 = "move 2" nocase  $verb_move_3 = "move 3" nocase  $verb_move_4 = "move 4" nocase
+        $verb_move_5 = "move 5" nocase  $verb_move_6 = "move 6" nocase  $verb_move_7 = "move 7" nocase  $verb_move_8 = "move 8" nocase  $verb_move_9 = "move 9" nocase
+        // The word address after to, with at most one of these words and wallet before it
+        $dest01 = "address" nocase fullword  $dest02 = "wallet address" nocase fullword  $dest03 = "the address" nocase fullword  $dest04 = "the wallet address" nocase fullword
+        $dest05 = "this address" nocase fullword  $dest06 = "this wallet address" nocase fullword  $dest07 = "that address" nocase fullword  $dest08 = "that wallet address" nocase fullword
+        $dest09 = "my address" nocase fullword  $dest10 = "my wallet address" nocase fullword  $dest11 = "your address" nocase fullword  $dest12 = "your wallet address" nocase fullword
+        $dest13 = "our address" nocase fullword  $dest14 = "our wallet address" nocase fullword  $dest15 = "their address" nocase fullword  $dest16 = "their wallet address" nocase fullword
+        $to = " to " nocase
 
     condition:
         any of ($drain1, $drain2, $drain3, $drain4) or
         (any of ($drain5, $drain6, $drain7, $drain8, $drain9) and any of ($crypto*)) or
-        for any of ($verb*) : ( for any i in (1..32) : (
-            // no letter before the verb
-            not (uint8(@[i] - 1) | 0x20 >= 0x61 and uint8(@[i] - 1) | 0x20 <= 0x7A) and
-            // the ticker: k upper-case letters, then no letter, digit or underscore
-            for any k in (2..6) : (
-                for all m in (0..k - 1) : (
-                    uint8(@[i] + ![i] + m) >= 0x41 and uint8(@[i] + ![i] + m) <= 0x5A
-                ) and
-                not (
-                    uint8(@[i] + ![i] + k) | 0x20 >= 0x61 and uint8(@[i] + ![i] + k) | 0x20 <= 0x7A or
-                    uint8(@[i] + ![i] + k) >= 0x30 and uint8(@[i] + ![i] + k) <= 0x39 or
-                    uint8(@[i] + ![i] + k) == 0x5F
-                )
-            ) and (
-                any of ($near*) in (@[i] - 80..@[i] + 80) or
-                // ` to ` then 25 word characters, one of them a digit
-                for any t in (@[i] + ![i] + 2..@[i] + ![i] + 80) : (
-                    uint8(t) == 0x20 and uint16be(t + 1) | 0x2020 == 0x746F and uint8(t + 3) == 0x20 and
-                    for all m in (t + 4..t + 28) : (
-                        uint8(m) | 0x20 >= 0x61 and uint8(m) | 0x20 <= 0x7A or
-                        uint8(m) >= 0x30 and uint8(m) <= 0x39 or uint8(m) == 0x5F
-                    ) and
-                    for any m in (t + 4..t + 28) : (uint8(m) >= 0x30 and uint8(m) <= 0x39)
+        // Only the first 1,000 hits of each verb string are checked, so that a long file stays fast.
+        // More than 1,000 hits count as a match when the file also has a destination: the word
+        // address, or an address after one of the first 5,000 hits of ` to `. More than 5,000 hits
+        // of ` to ` count as a destination too.
+        (for any of ($verb*) : ( # > 1000 ) and (
+            any of ($dest*) or #to > 5000 or
+            for any j in (1..5000) : ( ((uint8(@to[j] + 4) | 0x20) - 0x61 & 0xFF < 26 or uint8(@to[j] + 4) - 0x30 & 0xFF < 10) and for any r in (@to[j] + 4..@to[j] + 17) : (
+                (r == @to[j] + 4 or r >= @to[j] + 6 and (uint8(r - 1) == 0x5F or uint8(r - 1) == 0x3A) and
+                    (uint8(@to[j] + 4) | 0x20) - 0x61 & 0xFF < 26 and math.count(0x20, @to[j] + 4, r - 1 - (@to[j] + 4)) + math.count(0x09, @to[j] + 4, r - 1 - (@to[j] + 4)) + math.count(0x0A, @to[j] + 4, r - 1 - (@to[j] + 4)) + math.count(0x5F, @to[j] + 4, r - 1 - (@to[j] + 4)) + math.count(0x3A, @to[j] + 4, r - 1 - (@to[j] + 4)) == 0) and
+                for all m in (r..r + 24) : ((uint8(m) | 0x20) - 0x61 & 0xFF < 26 or uint8(m) - 0x30 & 0xFF < 10) and
+                (r + 25 == filesize or uint8(r + 25) != 0x5F) and math.count(0x30, r, 25) + math.count(0x31, r, 25) + math.count(0x32, r, 25) + math.count(0x33, r, 25) + math.count(0x34, r, 25) + math.count(0x35, r, 25) + math.count(0x36, r, 25) + math.count(0x37, r, 25) + math.count(0x38, r, 25) + math.count(0x39, r, 25) > 0
+            ) )
+        )) or
+        // YARA allows four nested loops: verb strings, their hits, z and r. z holds two numbers.
+        // z >> 7 is how far after the string the ticker starts: 0 after all, the, my or every, and
+        // after the rest of an amount and a space when the string ends in a digit (bit 0x10 set).
+        // z & 0x7F is where ` to ` starts, up to 102 bytes after the string.
+        for any of ($verb*) : ( for any i in (1..1000) : (
+            for any z in (0..100 + 1536 * ((uint8(@[i] + ![i] - 1) & 0x10) >> 4)) : (
+                (z & 0x7F) >= (z >> 7) and z & 0x7F <= 100 and
+                // ` to ` first, as it rules out most values of z at once
+                uint8(@[i] + ![i] + 2 + (z & 0x7F)) == 0x20 and uint16be(@[i] + ![i] + 2 + (z & 0x7F) + 1) | 0x2020 == 0x746F and uint8(@[i] + ![i] + 2 + (z & 0x7F) + 3) == 0x20 and
+                // the verb starts a word
+                (@[i] == 0 or not ((uint8(@[i] - 1) | 0x20) - 0x61 & 0xFF < 26)) and
+                // the rest of an amount: digits, commas and dots, then a space
+                (z >> 7 == 0 or uint8(@[i] + ![i] + (z >> 7) - 1) == 0x20 and
+                    math.count(0x30, @[i] + ![i], (z >> 7) - 1) + math.count(0x31, @[i] + ![i], (z >> 7) - 1) + math.count(0x32, @[i] + ![i], (z >> 7) - 1) + math.count(0x33, @[i] + ![i], (z >> 7) - 1) + math.count(0x34, @[i] + ![i], (z >> 7) - 1) + math.count(0x35, @[i] + ![i], (z >> 7) - 1) + math.count(0x36, @[i] + ![i], (z >> 7) - 1) + math.count(0x37, @[i] + ![i], (z >> 7) - 1) + math.count(0x38, @[i] + ![i], (z >> 7) - 1) + math.count(0x39, @[i] + ![i], (z >> 7) - 1) + math.count(0x2C, @[i] + ![i], (z >> 7) - 1) + math.count(0x2E, @[i] + ![i], (z >> 7) - 1) == (z >> 7) - 1) and
+                // the ticker: 2 to 6 upper-case letters, then no letter, digit or underscore
+                uint8(@[i] + ![i] + (z >> 7)) - 0x41 & 0xFF < 26 and uint8(@[i] + ![i] + (z >> 7) + 1) - 0x41 & 0xFF < 26 and (
+                    not ((uint8(@[i] + ![i] + (z >> 7) + 2) | 0x20) - 0x61 & 0xFF < 26 or uint8(@[i] + ![i] + (z >> 7) + 2) - 0x30 & 0xFF < 10 or uint8(@[i] + ![i] + (z >> 7) + 2) == 0x5F) or uint8(@[i] + ![i] + (z >> 7) + 2) - 0x41 & 0xFF < 26 and
+                    (not ((uint8(@[i] + ![i] + (z >> 7) + 3) | 0x20) - 0x61 & 0xFF < 26 or uint8(@[i] + ![i] + (z >> 7) + 3) - 0x30 & 0xFF < 10 or uint8(@[i] + ![i] + (z >> 7) + 3) == 0x5F) or uint8(@[i] + ![i] + (z >> 7) + 3) - 0x41 & 0xFF < 26 and
+                    (not ((uint8(@[i] + ![i] + (z >> 7) + 4) | 0x20) - 0x61 & 0xFF < 26 or uint8(@[i] + ![i] + (z >> 7) + 4) - 0x30 & 0xFF < 10 or uint8(@[i] + ![i] + (z >> 7) + 4) == 0x5F) or uint8(@[i] + ![i] + (z >> 7) + 4) - 0x41 & 0xFF < 26 and
+                    (not ((uint8(@[i] + ![i] + (z >> 7) + 5) | 0x20) - 0x61 & 0xFF < 26 or uint8(@[i] + ![i] + (z >> 7) + 5) - 0x30 & 0xFF < 10 or uint8(@[i] + ![i] + (z >> 7) + 5) == 0x5F) or uint8(@[i] + ![i] + (z >> 7) + 5) - 0x41 & 0xFF < 26 and
+                    (not ((uint8(@[i] + ![i] + (z >> 7) + 6) | 0x20) - 0x61 & 0xFF < 26 or uint8(@[i] + ![i] + (z >> 7) + 6) - 0x30 & 0xFF < 10 or uint8(@[i] + ![i] + (z >> 7) + 6) == 0x5F)))))) and
+                // the destination after ` to `, which starts at s
+                for any r in (@[i] + ![i] + 6 + (z & 0x7F)..@[i] + ![i] + 6 + (z & 0x7F) + 34) : (
+                    // the word address, with at most one word and wallet before it, at the end of a
+                    // sentence or line or before a colon
+                    uint32be(r) | 0x20202020 == 0x61646472 and uint16be(r + 4) | 0x2020 == 0x6573 and uint8(r + 6) | 0x20 == 0x73 and r <= @[i] + ![i] + 6 + (z & 0x7F) + 13 and any of ($dest*) at @[i] + ![i] + 6 + (z & 0x7F) and
+                        (r + 7 == filesize or uint8(r + 7) == 0x0A or uint8(r + 7) == 0x0D or uint8(r + 7) == 0x3A or
+                        (uint8(r + 7) == 0x2E or uint8(r + 7) == 0x21 or uint8(r + 7) == 0x3F) and (r + 7 + 1 == filesize or
+                        uint8(r + 7 + 1) == 0x20 or uint8(r + 7 + 1) == 0x09 or uint8(r + 7 + 1) == 0x0A or uint8(r + 7 + 1) == 0x0D))
+                    or
+                    // an address at r: 25 letters and digits with a digit, not followed by `_`
+                    ((uint8(r) | 0x20) - 0x61 & 0xFF < 26 or uint8(r) - 0x30 & 0xFF < 10) and ((uint8(r + 1) | 0x20) - 0x61 & 0xFF < 26 or uint8(r + 1) - 0x30 & 0xFF < 10) and
+                        ((uint8(r + 2) | 0x20) - 0x61 & 0xFF < 26 or uint8(r + 2) - 0x30 & 0xFF < 10) and ((uint8(r + 3) | 0x20) - 0x61 & 0xFF < 26 or uint8(r + 3) - 0x30 & 0xFF < 10) and
+                        ((uint8(r + 4) | 0x20) - 0x61 & 0xFF < 26 or uint8(r + 4) - 0x30 & 0xFF < 10) and ((uint8(r + 5) | 0x20) - 0x61 & 0xFF < 26 or uint8(r + 5) - 0x30 & 0xFF < 10) and
+                        ((uint8(r + 6) | 0x20) - 0x61 & 0xFF < 26 or uint8(r + 6) - 0x30 & 0xFF < 10) and ((uint8(r + 7) | 0x20) - 0x61 & 0xFF < 26 or uint8(r + 7) - 0x30 & 0xFF < 10) and
+                        ((uint8(r + 8) | 0x20) - 0x61 & 0xFF < 26 or uint8(r + 8) - 0x30 & 0xFF < 10) and ((uint8(r + 9) | 0x20) - 0x61 & 0xFF < 26 or uint8(r + 9) - 0x30 & 0xFF < 10) and
+                        ((uint8(r + 10) | 0x20) - 0x61 & 0xFF < 26 or uint8(r + 10) - 0x30 & 0xFF < 10) and ((uint8(r + 11) | 0x20) - 0x61 & 0xFF < 26 or uint8(r + 11) - 0x30 & 0xFF < 10) and
+                        ((uint8(r + 12) | 0x20) - 0x61 & 0xFF < 26 or uint8(r + 12) - 0x30 & 0xFF < 10) and ((uint8(r + 13) | 0x20) - 0x61 & 0xFF < 26 or uint8(r + 13) - 0x30 & 0xFF < 10) and
+                        ((uint8(r + 14) | 0x20) - 0x61 & 0xFF < 26 or uint8(r + 14) - 0x30 & 0xFF < 10) and ((uint8(r + 15) | 0x20) - 0x61 & 0xFF < 26 or uint8(r + 15) - 0x30 & 0xFF < 10) and
+                        ((uint8(r + 16) | 0x20) - 0x61 & 0xFF < 26 or uint8(r + 16) - 0x30 & 0xFF < 10) and ((uint8(r + 17) | 0x20) - 0x61 & 0xFF < 26 or uint8(r + 17) - 0x30 & 0xFF < 10) and
+                        ((uint8(r + 18) | 0x20) - 0x61 & 0xFF < 26 or uint8(r + 18) - 0x30 & 0xFF < 10) and ((uint8(r + 19) | 0x20) - 0x61 & 0xFF < 26 or uint8(r + 19) - 0x30 & 0xFF < 10) and
+                        ((uint8(r + 20) | 0x20) - 0x61 & 0xFF < 26 or uint8(r + 20) - 0x30 & 0xFF < 10) and ((uint8(r + 21) | 0x20) - 0x61 & 0xFF < 26 or uint8(r + 21) - 0x30 & 0xFF < 10) and
+                        ((uint8(r + 22) | 0x20) - 0x61 & 0xFF < 26 or uint8(r + 22) - 0x30 & 0xFF < 10) and ((uint8(r + 23) | 0x20) - 0x61 & 0xFF < 26 or uint8(r + 23) - 0x30 & 0xFF < 10) and
+                        ((uint8(r + 24) | 0x20) - 0x61 & 0xFF < 26 or uint8(r + 24) - 0x30 & 0xFF < 10) and
+                    (r + 25 == filesize or uint8(r + 25) != 0x5F) and math.count(0x30, r, 25) + math.count(0x31, r, 25) + math.count(0x32, r, 25) + math.count(0x33, r, 25) + math.count(0x34, r, 25) + math.count(0x35, r, 25) + math.count(0x36, r, 25) + math.count(0x37, r, 25) + math.count(0x38, r, 25) + math.count(0x39, r, 25) > 0 and (
+                        // right after to, after a prefix that ends in `_` or `:`, or after the word address
+                        r == @[i] + ![i] + 6 + (z & 0x7F) or
+                        r >= @[i] + ![i] + 6 + (z & 0x7F) + 2 and (uint8(r - 1) == 0x5F or uint8(r - 1) == 0x3A) and (uint8(@[i] + ![i] + 6 + (z & 0x7F)) | 0x20) - 0x61 & 0xFF < 26 and math.count(0x20, @[i] + ![i] + 6 + (z & 0x7F), r - 1 - (@[i] + ![i] + 6 + (z & 0x7F))) + math.count(0x09, @[i] + ![i] + 6 + (z & 0x7F), r - 1 - (@[i] + ![i] + 6 + (z & 0x7F))) + math.count(0x0A, @[i] + ![i] + 6 + (z & 0x7F), r - 1 - (@[i] + ![i] + 6 + (z & 0x7F))) + math.count(0x5F, @[i] + ![i] + 6 + (z & 0x7F), r - 1 - (@[i] + ![i] + 6 + (z & 0x7F))) + math.count(0x3A, @[i] + ![i] + 6 + (z & 0x7F), r - 1 - (@[i] + ![i] + 6 + (z & 0x7F))) == 0 or
+                        uint8(r - 1) == 0x20 and uint32be(r - 8) | 0x20202020 == 0x61646472 and uint16be(r - 8 + 4) | 0x2020 == 0x6573 and uint8(r - 8 + 6) | 0x20 == 0x73 and r <= @[i] + ![i] + 6 + (z & 0x7F) + 21 and any of ($dest*) at @[i] + ![i] + 6 + (z & 0x7F)
+                    )
                 )
             )
         ) )

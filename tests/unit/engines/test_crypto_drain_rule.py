@@ -107,7 +107,8 @@ def _rule_source() -> str:
 @pytest.fixture(scope="module")
 def yara_rule():
     yara = pytest.importorskip("yara")
-    return yara.compile(source=_rule_source())
+    # The rule uses the math module, which the rule file imports at its top.
+    return yara.compile(source='import "math"\n' + _rule_source())
 
 
 def _yara_fires(rule, line: str) -> bool:

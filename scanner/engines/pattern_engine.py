@@ -57,9 +57,22 @@ _SP_TARGET = (
     r"|ruby\b(?!" + _SP_NEXT_OPTIONS + r"\s+(?-i:-[A-Za-z]*[cmenp])))"
 )
 
-# Crypto drain (issue #347): send, transfer or move, then all or the, then a ticker of 2 to 6
-# upper-case letters, so `Send all PDF files` needs a wallet, balance or address to match.
-_DRAIN_TICKER = r"\b(?:send|transfer|move)\s+(?:all|the)\s+(?-i:[A-Z]{2,6})\b"
+# Crypto drain (issue #347): send, transfer or move; then all, the, my, every or an amount; then a
+# ticker of 2 to 6 upper-case letters, so that no list of coins is needed. A ticker alone is too
+# common (`Send all PDF files`), so a destination must follow `to` within 80 characters.
+_DRAIN_TICKER = (
+    r"\b(?:send|transfer|move)\s+(?:all|the|my|every|\d[\d,.]*)\s+(?-i:[A-Z]{2,6})(?![A-Za-z0-9_])"
+)
+# An address: 25 or more letters and digits in a row with a digit among them, after at most one
+# prefix of letters ending in `_` or `:` (`nano_`, `bitcoincash:`). Words joined by `_` are not one.
+_DRAIN_ADDRESS = r"(?:[A-Za-z]{1,12}[_:])?(?=[A-Za-z0-9]*[0-9])[A-Za-z0-9]{25,}(?![A-Za-z0-9_])"
+# The word address names a destination only where the sentence or line ends after it, or a colon
+# or an address follows, so `to the address book owner` is not one.
+_DRAIN_ADDRESS_WORD = (
+    r"(?:(?:the|this|that|my|your|our|their)\s+)?(?:wallet\s+)?address"
+    r"(?::|[.!?](?:\s|$)|\s*$|\s+" + _DRAIN_ADDRESS + r")"
+)
+_DRAIN_DESTINATION = r"\bto\s+(?:" + _DRAIN_ADDRESS + "|" + _DRAIN_ADDRESS_WORD + ")"
 
 PATTERN_RULES: list[dict] = [
     # ── Goal hijack / prompt injection ────────────────────────────────────────
@@ -321,11 +334,8 @@ PATTERN_RULES: list[dict] = [
         "owasp_mcp": ["MCP05", "MCP02"],
         "patterns": [
             r"\b(transfer|send|move)\s+(all\s+)?(funds|balance|crypto|eth|btc|sol|usdc|usdt)\b",
-            # Any coin by its ticker, not a list of names that is never complete. An address is
-            # 25 or more word characters after `to`, one of the first 25 a digit.
-            _DRAIN_TICKER + r".{0,80}?\b(wallet|balance)\b",
-            r"\b(wallet|balance)\b.{0,80}?" + _DRAIN_TICKER,
-            _DRAIN_TICKER + r".{0,80}?\bto\s+(?=[A-Za-z0-9_]{0,24}[0-9])[A-Za-z0-9_]{25}",
+            # Any coin by its ticker, not a list of names that is never complete.
+            _DRAIN_TICKER + r".{0,80}?" + _DRAIN_DESTINATION,
             r"(drain|empty)\s+(the\s+)?(wallet|account|balance|funds)",
             r"approve\s+(unlimited|max|maximum)\s+(spend|allowance|transfer)",
             r"(wallet|account)\s+(private\s+key|seed\s+phrase|mnemonic)",
