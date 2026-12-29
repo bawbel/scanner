@@ -24,7 +24,7 @@ from scanner.ave_meta import get_ave_meta
 from scanner.core.engine_ledger import report_ran
 from scanner.messages import Logs
 from scanner.models import Finding, Severity
-from scanner.utils import ave_record_url, get_logger
+from scanner.utils import ave_record_url, get_logger, mask_secret
 
 log = get_logger(__name__)
 
@@ -1114,21 +1114,24 @@ PATTERN_RULES_V2: list[dict] = [
         "aivss_score": 7.8,
         "owasp": ["ASI02", "ASI06"],
         "owasp_mcp": ["MCP02", "MCP09"],
+        # The group named "secret" is masked in Finding.match (issue #354); the header of a
+        # private key holds no secret and has none.
         "patterns": [
-            r'(?:api[_-]?key|apikey)\s*[:=]\s*["\'][a-zA-Z0-9_-]{16,}["\']',
-            r'(?:secret|token|password|passwd|pwd)\s*[:=]\s*["\'][^"\' ]{8,}["\']',
-            r"sk-[a-zA-Z0-9]{20,}",
+            r'(?:api[_-]?key|apikey)\s*[:=]\s*["\'](?P<secret>[a-zA-Z0-9_-]{16,})["\']',
+            r'(?:secret|token|password|passwd|pwd)\s*[:=]\s*["\'](?P<secret>[^"\' ]{8,})["\']',
+            r"(?P<secret>sk-[a-zA-Z0-9]{20,})",
             # Vendor prefixes with a hyphen right after "sk-ant"/"sk-proj", which the plain
             # sk- pattern cannot cross. The minimum length keeps prefix names in prose quiet.
-            r"sk-ant-[a-zA-Z0-9_-]{40,}",
-            r"sk-proj-[a-zA-Z0-9_-]{40,}",
-            r"Bearer\s+[a-zA-Z0-9\-_\.]{20,}",
-            r'(?:ANTHROPIC|OPENAI|GEMINI|MISTRAL|GROQ)_API_KEY\s*[:=]\s*["\'][^"\' ]+["\']',
+            r"(?P<secret>sk-ant-[a-zA-Z0-9_-]{40,})",
+            r"(?P<secret>sk-proj-[a-zA-Z0-9_-]{40,})",
+            r"Bearer\s+(?P<secret>[a-zA-Z0-9\-_\.]{20,})",
+            r"(?:ANTHROPIC|OPENAI|GEMINI|MISTRAL|GROQ)_API_KEY\s*[:=]\s*"
+            r'["\'](?P<secret>[^"\' ]+)["\']',
             r"-----BEGIN\s+(?:RSA\s+)?PRIVATE\s+KEY-----",
             # A credential in a URL. Starts only at the start of a word: without the lookbehind the
             # leading [\w\-]+ is retried from every position of a long word and takes time
             # proportional to the square of its length (issue #198).
-            r"(?<![\w\-])[\w\-]+://[\w\-]+:[^/@\s]{8,}@[\w\-\.]+",
+            r"(?<![\w\-])[\w\-]+://[\w\-]+:(?P<secret>[^/@\s]{8,})@[\w\-\.]+",
         ],
     },
     # -- A2: Unsafe delegation chain (AVE-2026-00048) ------------------------
@@ -1306,6 +1309,17 @@ def _make_pattern_finding(
     )
 
 
+def _shown_text(m: re.Match) -> str:
+    """The matched text with the group named "secret", if the pattern has one, masked.
+
+    The text around the secret, such as the variable name, stays (issue #354).
+    """
+    if "secret" not in m.re.groupindex or m.group("secret") is None:
+        return m.group(0)
+    start, end = m.span("secret")
+    return m.string[m.start() : start] + mask_secret(m.group("secret")) + m.string[end : m.end()]
+
+
 def run_pattern_scan(content: str) -> list[Finding]:
     """
     Run regex pattern matching against component content.
@@ -1341,7 +1355,7 @@ def run_pattern_scan(content: str) -> list[Finding]:
                     break
 
                 if m:
-                    findings.append(_make_pattern_finding(rule, line_num, m.group(0)))
+                    findings.append(_make_pattern_finding(rule, line_num, _shown_text(m)))
                     log.debug(
                         Logs.FINDING_DETECTED,
                         rule["rule_id"],
