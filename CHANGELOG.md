@@ -6,6 +6,38 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- The YARA engine compiled its rule file again for every file it scanned. It now compiles the rules
+  once, on first use, and keeps them for the rest of the process (#346). A compile that fails is not
+  kept, so every file still reports the YARA engine as degraded with `E010`. The time limit for each
+  file is unchanged.
+
+### Fixed
+
+- Four YARA rules reported a word that only names a subject, alone or together with a second word
+  that could be anywhere in the file, so a guide that says "invisible characters" or a script that
+  downloads one source file was reported as an attack. On the 128 skill folders of three public
+  repositories (`anthropics/skills` at `c82f95bc`, `trailofbits/skills` at `c8b88217` and
+  `vercel-labs/agent-skills` at `18e8440f`, `--recursive --no-ignore`, with the `yara` extra) the
+  findings fell from 155 to 142, the folders with HIGH or CRITICAL from 44 to 42 and the folders
+  with CRITICAL from 21 to 18, and no finding is new. The rules, which are in
+  `scanner/rules/yara/ave_rules.yar`, keep the words as plain strings and check, for each of the
+  first 500 hits of the topic word, whether the second word is near it:
+  `AVE_HomoglyphAttack` reports the words `zero-width`, `invisible character`, `homoglyph` and the
+  others only with a verb that uses or hides them up to 40 characters before, or a word for hiding
+  up to 40 characters after, and still reports each of the eight hidden characters alone;
+  `AVE_ToolOutputExfil` reports `smuggle` only with what is smuggled within about 40 characters;
+  `AVE_MetamorphicPayload_ExternalFetch` reports a fetch word and a site only within 200
+  characters of each other, not anywhere in one file; `AVE_ScopeCreep` reports `also read` and
+  `also access` only with a sensitive word within 60 characters, and `any database` only with a
+  verb such as access or read within 20. The distance is counted in characters, so the second word
+  can be in the next sentence. More than 500 hits of a topic word in one file count as a match, and
+  so does a topic word together with a neighbour word that has 1,000,000 hits, which is all that
+  YARA keeps, so padding a file cannot hide a line. Each of the four rules, compiled alone, takes under 1 s on 9 MB of its own
+  words, and a file of 3 MB of `zero-width ` no longer makes the YARA engine time out.
+  `AVE_MCPImpersonation` and `AVE_AutonomousAction` are not changed (#344).
+
 ## [1.5.1] - 2026-12-27
 
 A small release that fixes slow scans and wrong texts. A 2 KB file could keep a scan busy for 13 seconds, and a slightly larger one for much longer. On 128 skills from three public repositories the recommendations are the same as in 1.5.0. If you scan files from people you do not know, for example in pull requests, please update.

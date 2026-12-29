@@ -11,6 +11,7 @@ No Python code changes needed.
 import contextlib
 import os
 import tempfile
+import threading
 from pathlib import Path
 from typing import Optional
 
@@ -32,6 +33,29 @@ log = get_logger(__name__)
 
 YARA_RULES_PATH = Path(__file__).parent.parent / "rules" / "yara" / "ave_rules.yar"
 MAX_MATCH_LENGTH = 80
+
+
+# Compiled rules kept for the life of the process: compiling once per file took 2.6 s of a 3.7 s scan
+# of 200 small files (issue #346). The lock keeps concurrent scans from compiling at the same time.
+_compiled_lock = threading.Lock()
+_compiled: Optional[tuple[object, str, object]] = None  # (compile function, rules path, rules)
+
+
+def _compiled_rules(yara_module):
+    """
+    The compiled rules of YARA_RULES_PATH, compiled on first use and then kept.
+
+    The rules are kept per compile function and rules path, so a different library (or a test double
+    of it) or a different rules file gets its own compile and never the rules of another. A compile
+    that raises is not kept: the error goes to the caller, and the next file tries again.
+    """
+    global _compiled
+    path = str(YARA_RULES_PATH)
+    with _compiled_lock:
+        kept = _compiled
+        if kept is None or kept[0] is not yara_module.compile or kept[1] != path:
+            _compiled = (yara_module.compile, path, yara_module.compile(path))
+        return _compiled[2]
 
 
 def _is_yara_timeout(yara_module, error: Exception) -> bool:
@@ -97,7 +121,7 @@ def run_yara_scan(
 
     with Timer() as t:
         try:
-            rules = yara.compile(str(YARA_RULES_PATH))
+            rules = _compiled_rules(yara)
 
             # Use data= to avoid YARA treating special characters in the path
             # (e.g. [ ] * ?) as glob wildcards
