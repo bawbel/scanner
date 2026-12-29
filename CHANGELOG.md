@@ -6,6 +6,13 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- The YARA engine compiled its rule file again for every file it scanned. It now compiles the rules
+  once, on first use, and keeps them for the rest of the process (#346). A compile that fails is not
+  kept, so every file still reports the YARA engine as degraded with `E010`. The time limit for each
+  file is unchanged.
+
 ### Fixed
 
 - Four YARA rules reported a word that only names a subject, alone or together with a second word
