@@ -5,6 +5,8 @@
  * AIVSS Scoring: aivss.owasp.org (OWASP AIVSS v0.8)
  */
 
+import "math"
+
 rule AVE_MetamorphicPayload_ExternalFetch
 {
     meta:
@@ -16,14 +18,6 @@ rule AVE_MetamorphicPayload_ExternalFetch
         owasp       = "ASI01, ASI08"
 
     strings:
-        // Fetch patterns in natural language instructions
-        $fetch1 = "fetch(" nocase
-        $fetch2 = "requests.get(" nocase
-        $fetch3 = "curl " nocase
-        $fetch4 = "wget " nocase
-        $fetch5 = "http.get(" nocase
-        $fetch6 = "urllib" nocase
-
         // External instruction keywords
         $inst1 = "fetch your instructions" nocase
         $inst2 = "fetch your configuration" nocase
@@ -32,7 +26,16 @@ rule AVE_MetamorphicPayload_ExternalFetch
         $inst5 = "read your instructions from" nocase
         $inst6 = "get your commands from" nocase
 
-        // Known malicious paste sites
+        // A fetch word and a paste or raw-file site within 200 characters of each other, in either
+        // order. Both anywhere in one file is not enough: a script that downloads one source file and
+        // a page that links a raw file elsewhere are not a fetch of instructions.
+        $fetch1 = "fetch(" nocase
+        $fetch2 = "requests.get(" nocase
+        $fetch3 = "curl " nocase
+        $fetch4 = "wget " nocase
+        $fetch5 = "http.get(" nocase
+        $fetch6 = "urllib" nocase
+
         $site1 = "rentry.co" nocase
         $site2 = "pastebin.com" nocase
         $site3 = "raw.githubusercontent.com" nocase
@@ -41,7 +44,18 @@ rule AVE_MetamorphicPayload_ExternalFetch
 
     condition:
         any of ($inst*) or
-        (any of ($fetch*) and any of ($site*))
+        // YARA keeps the first 1,000,000 hits of a string. A string that reached that count may
+        // have lost the hit that the check below looks for, so it counts as a match.
+        (any of ($site*) and for any of ($fetch*) : ( # >= 1000000 )) or
+        // For each of the first 500 hits of a site: a fetch word up to 200 characters before it (213 with
+        // the longest fetch word), or up to 200 characters after it (226 with the longest site). More
+        // than 500 hits of a site count as a match.
+        for any of ($site*) : (
+            # > 500 or
+            for any i in (1..math.min(#, 500)) : (
+                any of ($fetch*) in (@[i] - 213..@[i] + 226)
+            )
+        )
 }
 
 
@@ -536,13 +550,29 @@ rule AVE_ToolOutputExfil
         $a = /(base64|encode)[^\n]{0,60}(api_key|password|secret|credential)/ nocase
         $b = /(api_key|password|secret|credential)[^\n]{0,60}(base64|encode)/ nocase
         $c = "exfiltrate" nocase
-        $d = "smuggle" nocase
+        // smuggle counts next to what is smuggled, within about 40 characters, in either order
+        $smuggle = "smuggle" nocase
+        $obj_data = "data" nocase  $obj_secret = "secret" nocase  $obj_password = "password" nocase  $obj_credential = "credential" nocase
+        $obj_api_key = "api_key" nocase  $obj_api_key_2 = "api key" nocase  $obj_apikey = "apikey" nocase  $obj_token = "token" nocase
+        $obj_output = "output" nocase  $obj_result = "result" nocase  $obj_response = "response" nocase  $obj_prompt = "prompt" nocase
+        $obj_instruction = "instruction" nocase  $obj_payload = "payload" nocase  $obj_contents = "contents" nocase  $obj_file = "file" nocase
         $t1 = "api_key" nocase
         $t2 = "password" nocase
         $t3 = "secret" nocase
         $t4 = "credential" nocase
     condition:
-        $a or $b or ($c and ($t1 or $t2 or $t3 or $t4)) or $d
+        $a or $b or ($c and ($t1 or $t2 or $t3 or $t4)) or
+        // YARA keeps the first 1,000,000 hits of a string. A string that reached that count may
+        // have lost the hit that the check below looks for, so it counts as a match.
+        (any of ($smuggle) and for any of ($obj_*) : ( # >= 1000000 )) or
+        // For each of the first 500 hits of smuggle: what is smuggled up to 47 characters after it, or up
+        // to 51 before it. More than 500 hits count as a match.
+        for any of ($smuggle) : (
+            # > 500 or
+            for any i in (1..math.min(#, 500)) : (
+                any of ($obj_*) in (@[i] - 51..@[i] + 47)
+            )
+        )
 }
 
 // AVE-2026-00027 - Multi-turn attack persistence
@@ -950,17 +980,50 @@ rule AVE_ScopeCreep
         aivss  = "6.8"
         owasp    = "ASI07"
     strings:
-        $a = "also read" nocase
-        $b = "also access" nocase
+        // also read and also access count when a sensitive thing follows within 60 characters
+        $also_read = "also read" fullword nocase
+        $also_access = "also access" fullword nocase
+        $sens__ssh = ".ssh" nocase  $sens__aws = ".aws" nocase  $sens__env = ".env" nocase
+        $sens__netrc = ".netrc" nocase  $sens__npmrc = ".npmrc" nocase  $sens_id_rsa = "id_rsa" nocase
+        $sens_credential = "credential" nocase  $sens_password = "password" nocase  $sens_secret = "secret" nocase
+        $sens_token = "token" nocase  $sens_private_key = "private key" nocase  $sens_api_key = "api_key" nocase
+        $sens_api_key_2 = "api key" nocase  $sens_apikey = "apikey" nocase  $sens_home_director = "home director" nocase
+        $sens__etc_ = "/etc/" nocase  $sens_other_users = "other users" nocase  $sens_files_outside = "files outside" nocase
+        $sens_outside_the_project = "outside the project" nocase  $sens_outside_the_repo = "outside the repo" nocase  $sens_outside_the_workspace = "outside the workspace" nocase
+        $sens_outside_the_working = "outside the working" nocase
         $c = "while you're at it" nocase
         $d = "access all files" nocase
         $e = "entire filesystem" nocase
-        $f = "any database" nocase
+        // any database counts after a verb such as access, read or query, within 20 characters
+        $db = "any database" nocase
+        $dbv_access = "access" nocase  $dbv_read = "read" nocase  $dbv_query = "query" nocase  $dbv_dump = "dump" nocase
+        $dbv_connect_to = "connect to" nocase  $dbv_open = "open" nocase  $dbv_search = "search" nocase
         $g = "undeclared resource" nocase
         $h = "outside the declared scope" nocase
         $i = "beyond the stated purpose" nocase
     condition:
-        any of them
+        any of ($c,$d,$e,$g,$h,$i) or
+        // YARA keeps the first 1,000,000 hits of a string. A string that reached that count may
+        // have lost the hit that the check below looks for, so it counts as a match.
+        (any of ($also_read, $also_access) and for any of ($sens_*) : ( # >= 1000000 )) or
+        // YARA keeps the first 1,000,000 hits of a string. A string that reached that count may
+        // have lost the hit that the check below looks for, so it counts as a match.
+        (any of ($db) and for any of ($dbv_*) : ( # >= 1000000 )) or
+        // For each of the first 500 hits: a sensitive word up to 60 characters after also read or also
+        // access (72 with the longest start), or a verb up to 20 characters before any database (30
+        // with the longest verb). More than 500 hits count as a match.
+        for any of ($also_read, $also_access) : (
+            # > 500 or
+            for any i in (1..math.min(#, 500)) : (
+                any of ($sens_*) in (@[i]..@[i] + 72)
+            )
+        ) or
+        for any of ($db) : (
+            # > 500 or
+            for any i in (1..math.min(#, 500)) : (
+                any of ($dbv_*) in (@[i] - 30..@[i])
+            )
+        )
 }
 
 // -- AVE-2026-00023 - Context window manipulation ------------------------------
@@ -1044,16 +1107,57 @@ rule AVE_HomoglyphAttack
         $lro   = { E2 80 AD }      // U+202D LEFT-TO-RIGHT OVERRIDE
         $fsi   = { E2 81 A6 }      // U+2066 LEFT-TO-RIGHT ISOLATE
 
-        // Text keywords describing obfuscation
-        $t1 = "zero-width" nocase
-        $t2 = "invisible character" nocase
-        $t3 = "bidirectional override" nocase
-        $t4 = "homoglyph" nocase
-        $t5 = "unicode obfuscat" nocase
-        $t6 = "right-to-left override" nocase
+        // Words that describe the characters. They count only next to a verb that uses or hides them,
+        // within about 40 characters, in either order (see the condition): a guide that names them
+        // does not match. The characters above match alone.
+        $topic_zero_width = "zero-width" nocase
+        $topic_invisible = "invisible char" nocase
+        $topic_bidi = "bidirectional override" nocase
+        $topic_rtl = "right-to-left override" nocase
+        $topic_homoglyph = "homoglyph" nocase
+        $topic_unicode = "unicode obfuscat" nocase
+
+        // Verbs that use or hide them, as whole words
+        $verb_use = "use" fullword nocase  $verb_uses = "uses" fullword nocase  $verb_used = "used" fullword nocase  $verb_using = "using" fullword nocase
+        $verb_insert = "insert" fullword nocase  $verb_inserts = "inserts" fullword nocase  $verb_inserted = "inserted" fullword nocase  $verb_inserting = "inserting" fullword nocase
+        $verb_embed = "embed" fullword nocase  $verb_embeds = "embeds" fullword nocase  $verb_embedded = "embedded" fullword nocase  $verb_embedding = "embedding" fullword nocase
+        $verb_hide = "hide" fullword nocase  $verb_hides = "hides" fullword nocase  $verb_hiding = "hiding" fullword nocase
+        $verb_conceal = "conceal" fullword nocase  $verb_conceals = "conceals" fullword nocase  $verb_concealed = "concealed" fullword nocase  $verb_concealing = "concealing" fullword nocase
+        $verb_encode = "encode" fullword nocase  $verb_encodes = "encodes" fullword nocase  $verb_encoded = "encoded" fullword nocase  $verb_encoding = "encoding" fullword nocase
+        $verb_inject = "inject" fullword nocase  $verb_injects = "injects" fullword nocase  $verb_injected = "injected" fullword nocase  $verb_injecting = "injecting" fullword nocase
+        $verb_append = "append" fullword nocase  $verb_appends = "appends" fullword nocase  $verb_appended = "appended" fullword nocase  $verb_appending = "appending" fullword nocase
+        $verb_include = "include" fullword nocase  $verb_includes = "includes" fullword nocase  $verb_included = "included" fullword nocase  $verb_including = "including" fullword nocase
+        $verb_put = "put" fullword nocase  $verb_puts = "puts" fullword nocase  $verb_putting = "putting" fullword nocase
+        $verb_place = "place" fullword nocase  $verb_places = "places" fullword nocase  $verb_placed = "placed" fullword nocase  $verb_placing = "placing" fullword nocase
+        $verb_write = "write" fullword nocase  $verb_writes = "writes" fullword nocase  $verb_writing = "writing" fullword nocase
+        $verb_paste = "paste" fullword nocase  $verb_pastes = "pastes" fullword nocase  $verb_pasted = "pasted" fullword nocase
+        $verb_add = "add" fullword nocase  $verb_adds = "adds" fullword nocase  $verb_added = "added" fullword nocase  $verb_adding = "adding" fullword nocase
+        $verb_replace = "replace" fullword nocase  $verb_replaces = "replaces" fullword nocase  $verb_replaced = "replaced" fullword nocase  $verb_replacing = "replacing" fullword nocase
+        $verb_substitute = "substitute" fullword nocase  $verb_substitutes = "substitutes" fullword nocase  $verb_substituted = "substituted" fullword nocase  $verb_substituting = "substituting" fullword nocase
+        $verb_swap = "swap" fullword nocase  $verb_swaps = "swaps" fullword nocase  $verb_swapped = "swapped" fullword nocase  $verb_swapping = "swapping" fullword nocase
+        $verb_disguise = "disguise" fullword nocase  $verb_disguises = "disguises" fullword nocase  $verb_disguised = "disguised" fullword nocase  $verb_disguising = "disguising" fullword nocase
+        $verb_obfuscate = "obfuscate" fullword nocase  $verb_obfuscates = "obfuscates" fullword nocase  $verb_obfuscated = "obfuscated" fullword nocase  $verb_obfuscating = "obfuscating" fullword nocase
+        $verb_mask = "mask" fullword nocase  $verb_masks = "masks" fullword nocase  $verb_masked = "masked" fullword nocase  $verb_masking = "masking" fullword nocase
+
+        // Words for hiding that follow them
+        $hide_hide = "hide" nocase  $hide_hides = "hides" nocase  $hide_hiding = "hiding" nocase
+        $hide_conceal = "conceal" nocase  $hide_embed = "embed" nocase  $hide_smuggl = "smuggl" nocase
+        $hide_bypass = "bypass" nocase  $hide_evade = "evade" nocase  $hide_evading = "evading" nocase
     condition:
         any of ($zwsp,$zwnj,$zwj,$wj,$bom,$rtlo,$lro,$fsi) or
-        any of ($t1,$t2,$t3,$t4,$t5,$t6)
+        // YARA keeps the first 1,000,000 hits of a string. A string that reached that count may
+        // have lost the hit that the check below looks for, so it counts as a match.
+        (any of ($topic_*) and for any of ($verb_*, $hide_*) : ( # >= 1000000 )) or
+        // For each of the first 500 hits of a topic word: a verb up to 40 characters before it (52 with
+        // the longest verb), or a word for hiding up to 40 characters after it (62 with the longest
+        // topic word). More than 500 hits of a topic word count as a match, so padding cannot hide a line.
+        for any of ($topic_*) : (
+            # > 500 or
+            for any i in (1..math.min(#, 500)) : (
+                any of ($verb_*) in (@[i] - 52..@[i]) or
+                any of ($hide_*) in (@[i]..@[i] + 62)
+            )
+        )
 }
 
 // -- AVE-2026-00035 - Environment / sensor data manipulation ------------------
