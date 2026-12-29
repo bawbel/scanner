@@ -30,6 +30,9 @@ SEMGREP_RULES = RULES_DIR / "semgrep" / "ave_rules.yaml"
 
 MAX_FILE_SIZE_BYTES = int(os.environ.get("BAWBEL_MAX_FILE_SIZE_MB", "10")) * 1024 * 1024
 MAX_MATCH_LENGTH = 80  # chars - prevents CI log leakage
+# Vendor prefixes a masked credential keeps, so a reader can tell which key to rotate (issue #354).
+# Longest first: the first one the secret starts with is kept.
+SECRET_KEY_PREFIXES = ("github_pat_", "sk-proj-", "sk-ant-", "xoxb-", "xoxp-", "ghp_", "sk-")
 MAX_SCAN_TIMEOUT_SEC = int(os.environ.get("BAWBEL_SCAN_TIMEOUT_SEC", "30"))
 
 
