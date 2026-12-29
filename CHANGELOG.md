@@ -38,6 +38,18 @@ Versioning follows [Semantic Versioning](https://semver.org/).
   words, and a file of 3 MB of `zero-width ` no longer makes the YARA engine time out.
   `AVE_MCPImpersonation` and `AVE_AutonomousAction` are not changed (#344).
 
+- With the `magika` extra installed, a short clean Markdown file (`# Hi` and `format text`, which
+  Magika 1.0.3 reads as `gitattributes`) got a HIGH `bawbel-content-type-mismatch`, which fails it
+  under `--fail-on-severity high`. The engine now reports a mismatch as HIGH only when Magika
+  labels the content as a script, a program or an installer: one of 37 types, listed in
+  `_RUNNABLE_TYPES` in `scanner/engines/magika_engine.py`. A file with a skill extension that
+  Magika labels as any other type no longer gets HIGH from this engine. Tried with Magika 1.0.3:
+  the short Markdown file, HTML, SVG, C, Go, Rust, a PNG, a ZIP and a PDF named `SKILL.md`. Python,
+  JavaScript, awk, Tcl, Groovy, AutoHotkey and AutoIt files named `SKILL.md` are still HIGH, and
+  the dangerous types (`shell`, `elf`, `pebin`, `php`, `batch`, `powershell`, `pickle` and
+  `pythonbytecode`) are reported as before. The other engines still read the text of an HTML, SVG,
+  C, Go or Rust file. `docs/LIMITATIONS.md` says what the engine does not report (#348).
+
 ## [1.5.1] - 2026-12-27
 
 A small release that fixes slow scans and wrong texts. A 2 KB file could keep a scan busy for 13 seconds, and a slightly larger one for much longer. On 128 skills from three public repositories the recommendations are the same as in 1.5.0. If you scan files from people you do not know, for example in pull requests, please update.

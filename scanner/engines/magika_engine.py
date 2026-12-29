@@ -67,13 +67,24 @@ _DANGEROUS_TYPES: dict[str, tuple[str, str, float]] = {
 }
 
 
-# Types that can run. A mismatch is HIGH only for these. Magika often takes a few words of
-# plain text for another text format (html, csv, ini ...), and HIGH would fail a clean file
-# under --fail-on-severity high (issue #348). Such a mismatch gives no finding, only a debug log.
+# Types that can run: scripts, programs and installers. A mismatch is HIGH only for these. Magika
+# often takes a few words of plain text for another text format (html, csv, ini ...), and HIGH
+# would fail a clean file under --fail-on-severity high (issue #348). Such a mismatch gives no
+# finding, only a debug log. That includes HTML, SVG and source code that has to be compiled first;
+# the other engines still read their text (docs/LIMITATIONS.md).
+#
+# Every name must be a label of the installed Magika. A test checks them and fails on a name that
+# is not a label (tests/unit/engines/test_magika_runnable_types.py). `autohotkey`, `autoit`, `awk`
+# and `tcl` are labels of Magika 0.6.1 and 1.0.3, and are not labels of 0.5.1.
 _RUNNABLE_TYPES = frozenset(
     {
         "python", "javascript", "typescript", "ruby", "perl", "lua", "php", "shell", "batch",
         "powershell", "vba", "java", "jar", "wasm", "macho", "elf", "pebin", "pythonbytecode",
+        # programs and installers
+        "apk", "dex", "odex", "javabytecode", "coff", "msi", "deb", "rpm", "dmg", "cab", "chm",
+        "crx", "lnk", "hta",
+        # scripts
+        "autohotkey", "autoit", "awk", "tcl", "groovy",
     }
 )  # fmt: skip
 
