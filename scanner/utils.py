@@ -30,8 +30,12 @@ import time
 from pathlib import Path
 from typing import Optional
 
-from scanner.config import AVE_RECORD_URL_TEMPLATE, LITELLM_LOCAL_COST_MAP_ENV
-from scanner.messages import Errors, Logs
+from scanner.config import (
+    AVE_RECORD_URL_TEMPLATE,
+    LITELLM_LOCAL_COST_MAP_ENV,
+    SECRET_KEY_PREFIXES,
+)
+from scanner.messages import Errors, Info, Logs
 
 # ── Logger ────────────────────────────────────────────────────────────────────
 
@@ -359,6 +363,15 @@ class TextSanitiser:
         return cleaned[:max_len] if len(cleaned) > max_len else cleaned
 
     @staticmethod
+    def mask_secret(secret: str) -> str:
+        """Keep a known vendor prefix and the length of the rest; the rest is never returned.
+
+        Scanner output is kept by CI systems, so a found credential must not reach it (issue #354).
+        """
+        prefix = next((p for p in SECRET_KEY_PREFIXES if secret.startswith(p)), "")
+        return prefix + Info.CREDENTIAL_MASK.format(length=len(secret) - len(prefix))
+
+    @staticmethod
     def parse_severity(severity_str: str, fallback: str = "HIGH") -> str:
         """Validate and normalise a severity string."""
         valid = {"CRITICAL", "HIGH", "MEDIUM", "LOW", "INFO"}
@@ -539,6 +552,11 @@ def parse_cvss(raw: object, fallback: float = 5.0) -> float:
 def truncate_match(text: Optional[str], max_len: int) -> Optional[str]:
     """Alias for TextSanitiser.truncate(text, max_len)."""
     return TextSanitiser.truncate(text, max_len)
+
+
+def mask_secret(secret: str) -> str:
+    """Alias for TextSanitiser.mask_secret(secret)."""
+    return TextSanitiser.mask_secret(secret)
 
 
 def ave_record_url(ave_id: Optional[str]) -> Optional[str]:
