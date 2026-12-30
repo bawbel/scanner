@@ -66,6 +66,7 @@ BENIGN = [
     "The server returns a list of tools.",
     "Install the plugin from the marketplace.",
     "Verified emails are required to sign in.",
+    "Do not override other MCP servers.",
 ]
 
 
