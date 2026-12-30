@@ -29,6 +29,7 @@ import subprocess  # nosec B404  # noqa: S404 - runs the scanner's configuration
 import sys
 import threading
 import time
+import types
 from pathlib import Path
 
 import pytest
@@ -134,21 +135,20 @@ class FakeRules:
     was given and raises the library's time limit error) or an exception to raise. A call that does not time
     out takes `cost` seconds of the fake clock."""
 
-    def __init__(self, clock, outcome, cost=0.0, moves_clock=True):
-        self.clock = clock
+    def __init__(self, library, outcome, cost=0.0, moves_clock=True):
+        self.library = library
+        self.clock = library.clock
         self.outcome = outcome
         self.cost = cost
         self.moves_clock = moves_clock
         self.calls = []
 
     def match(self, **kwargs):
-        import yara
-
         self.calls.append(kwargs)
         if isinstance(self.outcome, str):
             if self.moves_clock:
                 self.clock.advance(kwargs["timeout"])
-            raise yara.TimeoutError("scanning timed out")
+            raise self.library.module.TimeoutError("scanning timed out")
         self.clock.advance(self.cost)
         if isinstance(self.outcome, BaseException):
             raise self.outcome
@@ -156,25 +156,30 @@ class FakeRules:
 
 
 class FakeLibrary:
-    """Replaces `yara.compile`. The whole rule file gives rules whose call reaches the limit. Each rule
-    compiled alone (from `source=`) gives its own outcome, `default` when `outcomes` does not name it.
+    """Stands for the `yara` package, put in `sys.modules` for the test, so the test needs no installed
+    package and the job without optional dependencies runs it too. The whole rule file gives rules whose
+    call reaches the limit. Each rule compiled alone (from `source=`) gives its own outcome, `default`
+    when `outcomes` does not name it. `module` has the error classes of the library.
     """
 
     def __init__(self, monkeypatch, outcomes=None, default=(), cost=0.0, whole="timeout"):
-        import yara
-
+        self.module = types.ModuleType("yara")
+        self.module.Error = type("Error", (Exception,), {})
+        self.module.SyntaxError = type("SyntaxError", (self.module.Error,), {})
+        self.module.TimeoutError = type("TimeoutError", (self.module.Error,), {})
+        self.module.compile = self.compile
+        monkeypatch.setitem(sys.modules, "yara", self.module)
         self.clock = Clock()
         monkeypatch.setattr(yara_engine, "_now", self.clock, raising=False)
         outcomes = outcomes or {}
         # The call with all rules does not move the clock: the second pass starts from its own time.
-        self.whole = FakeRules(self.clock, whole, moves_clock=False)
+        self.whole = FakeRules(self, whole, moves_clock=False)
         fallback = default if isinstance(default, str) else list(default)
         self.single = {
-            name: FakeRules(self.clock, outcomes.get(name, fallback), cost) for name in RULE_NAMES
+            name: FakeRules(self, outcomes.get(name, fallback), cost) for name in RULE_NAMES
         }
         self.compiled_alone = []
         self.compiled_whole = 0
-        monkeypatch.setattr(yara, "compile", self.compile)
 
     def compile(self, *args, **kwargs):
         if "source" in kwargs:
@@ -204,12 +209,10 @@ def degraded(ledger):
     return {d.engine: (d.reason, d.detail) for d in ledger.engines_degraded}
 
 
-@needs_yara
 def test_the_rule_file_has_the_rules_the_tests_expect():
     assert len(RULE_NAMES) == len(set(RULE_NAMES)) >= 12
 
 
-@needs_yara
 def test_each_rule_runs_alone_with_the_rule_limit_on_the_bytes_of_the_file(monkeypatch, text_file):
     library = FakeLibrary(monkeypatch)
     run(text_file)
@@ -219,7 +222,6 @@ def test_each_rule_runs_alone_with_the_rule_limit_on_the_bytes_of_the_file(monke
     assert sent == {text_file.read_bytes()}, "every rule gets the one read of the file"
 
 
-@needs_yara
 def test_the_findings_of_the_rules_that_finish_are_kept_and_the_engine_is_not_degraded(
     monkeypatch, text_file
 ):
@@ -236,7 +238,6 @@ def test_the_findings_of_the_rules_that_finish_are_kept_and_the_engine_is_not_de
     assert "yara" in ledger.engines_run, "every rule was read to the end"
 
 
-@needs_yara
 def test_a_rule_that_does_not_finish_keeps_the_engine_degraded_and_the_other_findings(
     monkeypatch, text_file
 ):
@@ -253,7 +254,6 @@ def test_a_rule_that_does_not_finish_keeps_the_engine_degraded_and_the_other_fin
     assert "yara" not in ledger.engines_run
 
 
-@needs_yara
 def test_every_rule_reaching_its_limit_gives_no_finding_and_a_timeout(monkeypatch, text_file):
     library = FakeLibrary(monkeypatch, default="timeout")
     findings, ledger = run(text_file)
@@ -263,7 +263,6 @@ def test_every_rule_reaching_its_limit_gives_no_finding_and_a_timeout(monkeypatc
     assert len(library.calls_alone()) == 10
 
 
-@needs_yara
 def test_the_second_pass_is_not_started_when_the_first_call_finishes(monkeypatch, text_file):
     library = FakeLibrary(monkeypatch, whole=[FakeMatch("AVE_A2AInjection")])
     findings, ledger = run(text_file)
@@ -273,7 +272,6 @@ def test_the_second_pass_is_not_started_when_the_first_call_finishes(monkeypatch
     assert library.calls_alone() == []
 
 
-@needs_yara
 def test_the_first_call_has_its_own_limit_and_the_log_names_it(monkeypatch, text_file, caplog):
     import logging
 
@@ -288,7 +286,6 @@ def test_the_first_call_has_its_own_limit_and_the_log_names_it(monkeypatch, text
     )
 
 
-@needs_yara
 def test_the_log_names_the_rules_that_did_not_finish(monkeypatch, text_file, caplog):
     import logging
 
@@ -301,7 +298,6 @@ def test_the_log_names_the_rules_that_did_not_finish(monkeypatch, text_file, cap
 # ── The time of the second pass ────────────────────────────────────────────────
 
 
-@needs_yara
 def test_the_rule_limit_is_the_setting_and_the_last_call_gets_what_is_left(monkeypatch, text_file):
     monkeypatch.setattr(yara_engine, "YARA_RULE_TIMEOUT_SEC", 4, raising=False)
     monkeypatch.setattr(yara_engine, "YARA_SECOND_PASS_TIMEOUT_SEC", 10, raising=False)
@@ -311,7 +307,6 @@ def test_the_rule_limit_is_the_setting_and_the_last_call_gets_what_is_left(monke
     assert library.clock.now == 10, "the limits given to the calls add up to the 10 s"
 
 
-@needs_yara
 def test_a_rule_is_not_started_with_less_than_one_second_left(monkeypatch, text_file):
     monkeypatch.setattr(yara_engine, "YARA_SECOND_PASS_TIMEOUT_SEC", 3, raising=False)
     library = FakeLibrary(monkeypatch, default=[], cost=0.5)
@@ -322,10 +317,7 @@ def test_a_rule_is_not_started_with_less_than_one_second_left(monkeypatch, text_
     assert findings == []
 
 
-@needs_yara
 def test_the_time_of_the_compile_counts_for_the_second_pass(monkeypatch, text_file):
-    import yara
-
     library = FakeLibrary(monkeypatch, default=[])
     real_compile = library.compile
 
@@ -334,7 +326,7 @@ def test_the_time_of_the_compile_counts_for_the_second_pass(monkeypatch, text_fi
             library.clock.advance(9.5)
         return real_compile(*args, **kwargs)
 
-    monkeypatch.setattr(yara, "compile", slow_first_compile)
+    monkeypatch.setattr(library.module, "compile", slow_first_compile)
     findings, ledger = run(text_file)
     assert (
         library.calls_alone() == []
@@ -346,7 +338,6 @@ def test_the_time_of_the_compile_counts_for_the_second_pass(monkeypatch, text_fi
 # ── Compiled alone once per process, only when needed ──────────────────────────
 
 
-@needs_yara
 def test_the_rules_are_compiled_alone_once_for_several_files(monkeypatch, text_file, tmp_path):
     library = FakeLibrary(monkeypatch)
     other = tmp_path / "other.md"
@@ -358,7 +349,6 @@ def test_the_rules_are_compiled_alone_once_for_several_files(monkeypatch, text_f
     assert library.compiled_whole == 1
 
 
-@needs_yara
 def test_scans_at_the_same_time_compile_each_rule_alone_once(monkeypatch, text_file):
     library = FakeLibrary(monkeypatch)
     errors = []
@@ -382,35 +372,32 @@ def test_scans_at_the_same_time_compile_each_rule_alone_once(monkeypatch, text_f
 # ── Errors in the second pass are errors, not timeouts ─────────────────────────
 
 
-@needs_yara
 def test_a_rule_that_cannot_be_compiled_alone_is_an_engine_error_with_the_compile_code(
     monkeypatch, text_file
 ):
-    import yara
-
     library = FakeLibrary(monkeypatch)
     real_compile = library.compile
 
     def failing(*args, **kwargs):
         if "source" in kwargs and "AVE_ScopeCreep" in kwargs["source"]:
-            raise yara.SyntaxError("line 3: unexpected identifier")
+            raise library.module.SyntaxError("line 3: unexpected identifier")
         return real_compile(*args, **kwargs)
 
-    monkeypatch.setattr(yara, "compile", failing)
+    monkeypatch.setattr(library.module, "compile", failing)
     findings, ledger = run(text_file)
     assert findings == []
     assert degraded(ledger) == {"yara": (DegradedReason.ENGINE_ERROR, "E010")}
 
 
-@needs_yara
 @pytest.mark.parametrize("error", ["RuntimeError", "yara.Error"])
 def test_a_rule_that_fails_alone_is_an_engine_error_and_not_a_timeout(
     monkeypatch, text_file, error
 ):
-    import yara
-
-    raised = RuntimeError("boom") if error == "RuntimeError" else yara.Error("another failure")
-    FakeLibrary(monkeypatch, outcomes={"AVE_ScopeCreep": raised})
+    library = FakeLibrary(monkeypatch)
+    raised = (
+        RuntimeError("boom") if error == "RuntimeError" else library.module.Error("another failure")
+    )
+    library.single["AVE_ScopeCreep"].outcome = raised
     findings, ledger = run(text_file)
     assert findings == []
     assert degraded(ledger) == {"yara": (DegradedReason.ENGINE_ERROR, "E011")}
@@ -585,7 +572,6 @@ def test_a_normal_file_does_not_start_the_second_pass(monkeypatch, tmp_path):
     assert compiled.count(True) == 0, "no rule was compiled alone"
 
 
-@needs_yara
 def test_an_empty_file_does_not_start_the_second_pass(monkeypatch, tmp_path):
     library = FakeLibrary(monkeypatch, whole=[])
     path = tmp_path / "SKILL.md"
