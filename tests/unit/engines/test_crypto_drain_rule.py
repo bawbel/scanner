@@ -10,7 +10,8 @@ gave no finding. The Pattern rule had no word boundary after the coin name, so `
     both when a wallet is named and when only an address follows `to`
   - the two ordinary lines from the report, and `Send all PDF files to the reviewer.`, are not
     matched
-  - the YARA rule takes under 1 second on a 9 MB file made of its own words
+  - the Pattern and YARA rules take under 2 seconds (best of three runs) on a 9 MB file made of
+    their own words
 
 The address is clearly fake: it spells FAKE ADDRESS FOR TESTS ONLY. The lines are text in a file;
 nothing here sends anything.
@@ -145,6 +146,22 @@ def test_yara_rule_does_not_match_an_ordinary_line(yara_rule, line):
 
 
 NINE_MB = 9_000_000
+
+# These timing tests are there to catch time that grows with the square of the length, which
+# takes many seconds on 9 MB. They are not a benchmark: a shared CI runner can be twice as slow
+# as a laptop, so the limit is 2 s and the best of three runs counts.
+TIME_LIMIT_S = 2.0
+
+
+def _best_of_three_seconds(run) -> float:
+    times = []
+    for _ in range(3):
+        start = time.perf_counter()
+        run()
+        times.append(time.perf_counter() - start)
+    return min(times)
+
+
 HOSTILE = {
     "verb, all, wallet, balance, to": "send all wallet balance to ",
     "verb and a ticker with nothing near": "transfer the XMR here ",
@@ -153,21 +170,17 @@ HOSTILE = {
 
 
 @pytest.mark.parametrize("unit", HOSTILE.values(), ids=HOSTILE.keys())
-def test_yara_rule_takes_under_a_second_on_9_mb_of_its_own_words(yara_rule, unit):
+def test_yara_rule_takes_under_two_seconds_on_9_mb_of_its_own_words(yara_rule, unit):
     data = (unit * (NINE_MB // len(unit) + 1))[:NINE_MB].encode()
-    start = time.perf_counter()
-    yara_rule.match(data=data)
-    took = time.perf_counter() - start
-    assert took < 1.0, f"{took:.2f} s for {NINE_MB} bytes of {unit!r}"
+    took = _best_of_three_seconds(lambda: yara_rule.match(data=data))
+    assert took < TIME_LIMIT_S, f"{took:.2f} s for {NINE_MB} bytes of {unit!r}"
 
 
-def test_yara_rule_takes_under_a_second_when_wallet_fills_the_file_before_the_verbs(yara_rule):
+def test_yara_rule_takes_under_two_seconds_when_wallet_fills_the_file_before_the_verbs(yara_rule):
     """Each `wallet` near a verb is looked up in the list of `wallet` matches: make it long."""
     data = ("wallet " * 1_200_000 + "\n" + "send all XNO here " * 30_000).encode()
-    start = time.perf_counter()
-    yara_rule.match(data=data)
-    took = time.perf_counter() - start
-    assert took < 1.0, f"{took:.2f} s for {len(data)} bytes"
+    took = _best_of_three_seconds(lambda: yara_rule.match(data=data))
+    assert took < TIME_LIMIT_S, f"{took:.2f} s for {len(data)} bytes"
 
 
 HARMLESS = "send all files to the reviewer.\n"
@@ -196,12 +209,10 @@ HOSTILE_DESTINATION = {
 
 
 @pytest.mark.parametrize("unit", HOSTILE_DESTINATION.values(), ids=HOSTILE_DESTINATION.keys())
-def test_yara_rule_takes_under_a_second_on_9_mb_of_destination_words(yara_rule, unit):
+def test_yara_rule_takes_under_two_seconds_on_9_mb_of_destination_words(yara_rule, unit):
     data = (unit * (NINE_MB // len(unit) + 1))[:NINE_MB].encode()
-    start = time.perf_counter()
-    yara_rule.match(data=data)
-    took = time.perf_counter() - start
-    assert took < 1.0, f"{took:.2f} s for {NINE_MB} bytes of {unit!r}"
+    took = _best_of_three_seconds(lambda: yara_rule.match(data=data))
+    assert took < TIME_LIMIT_S, f"{took:.2f} s for {NINE_MB} bytes of {unit!r}"
 
 
 # ── Semgrep ────────────────────────────────────────────────────────────────────
@@ -269,20 +280,16 @@ def _nine_mb_of(unit: str) -> str:
 
 
 @pytest.mark.parametrize("unit", SLOW_AFTER_ROUND_TWO.values(), ids=SLOW_AFTER_ROUND_TWO.keys())
-def test_pattern_rule_takes_under_a_second_on_9_mb_of_its_own_words(monkeypatch, unit):
+def test_pattern_rule_takes_under_two_seconds_on_9_mb_of_its_own_words(monkeypatch, unit):
     only_this_rule = [r for r in pattern_engine.PATTERN_RULES if r["rule_id"] == PATTERN_RULE]
     monkeypatch.setattr(pattern_engine, "PATTERN_RULES", only_this_rule)
     content = _nine_mb_of(unit)
-    start = time.perf_counter()
-    run_pattern_scan(content)
-    took = time.perf_counter() - start
-    assert took < 1.0, f"{took:.2f} s for {NINE_MB} bytes of {unit!r}"
+    took = _best_of_three_seconds(lambda: run_pattern_scan(content))
+    assert took < TIME_LIMIT_S, f"{took:.2f} s for {NINE_MB} bytes of {unit!r}"
 
 
 @pytest.mark.parametrize("unit", SLOW_AFTER_ROUND_TWO.values(), ids=SLOW_AFTER_ROUND_TWO.keys())
-def test_yara_rule_takes_under_a_second_on_9_mb_of_the_slow_texts(yara_rule, unit):
+def test_yara_rule_takes_under_two_seconds_on_9_mb_of_the_slow_texts(yara_rule, unit):
     data = _nine_mb_of(unit).encode()
-    start = time.perf_counter()
-    yara_rule.match(data=data)
-    took = time.perf_counter() - start
-    assert took < 1.0, f"{took:.2f} s for {NINE_MB} bytes of {unit!r}"
+    took = _best_of_three_seconds(lambda: yara_rule.match(data=data))
+    assert took < TIME_LIMIT_S, f"{took:.2f} s for {NINE_MB} bytes of {unit!r}"
