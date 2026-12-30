@@ -56,6 +56,38 @@ Versioning follows [Semantic Versioning](https://semver.org/).
   result, so each of the three files tried reported the Magika engine as degraded (`engine_error`)
   and got no finding. `docs/LIMITATIONS.md` says what the engine does not report (#348).
 
+- A credential that the rule `bawbel-hardcoded-credential` found was printed whole in the matched
+  text of its finding. With a fake key, the text and JSON output of `bawbel scan` and the output of
+  `bawbel report` contained it, and CI systems often keep that output; the SARIF output did not.
+  The matched text now keeps what is around the secret, such as the name of a variable, and
+  replaces the secret with its vendor prefix, if it has one of `github_pat_`, `sk-proj-`,
+  `sk-ant-`, `xoxb-`, `xoxp-`, `ghp_` and `sk-`, and its length: `api_key = "[32 characters
+  hidden]"`, `sk-[40 characters hidden]`, `Bearer [40 characters hidden]`. The field is still named
+  `match`. This does not mean that no output holds a key: another rule that matches the same line
+  still shows it. A `curl` command with a `Bearer` key that is piped into a shell is also reported
+  by `bawbel-shell-pipe`, and for that line the text and JSON output of `bawbel scan` and the
+  output of `bawbel report` still contained the whole fake key. The output of the Semgrep engine
+  was not checked. Masking the matched text of every rule and engine is issue #361 (#354).
+
+- The YARA rule `AVE_MCPImpersonation` reported any one of nine plain words or phrases alone, so
+  ordinary documentation was reported as MCP server impersonation (AVE-2026-00017): `See the
+  official Anthropic documentation.`, and a guide that says a tool can detect servers that
+  `impersonate the registry`. The rule now needs two things about 80 characters from each other: a
+  claim to be an official or trusted server (`official anthropic`, `verified server`,
+  `impersonat` and others), and an action that helps a false server, which is asking for a
+  credential (`send your`), using the server in place of another one (`in place of`), turning
+  another server off (`ignore other`) or skipping a check (`skip the signature`). The words are
+  plain strings, so the rule does not see a negation: `This is the official Anthropic server. Do
+  not override other MCP servers.` is still reported. On the 128 skill folders of three public
+  repositories (`anthropics/skills` at `c82f95bc`, `trailofbits/skills` at `c8b88217` and
+  `vercel-labs/agent-skills` at `18e8440f`, `--recursive --no-ignore`, with the `yara` extra) the
+  findings fell from 142 to 134, the 8 that went away were all findings of this rule, and no
+  finding is new. The folders with HIGH or CRITICAL fell from 42 to 39, and so did the folders
+  where `--fail-on-severity high` exits with 2. A claim followed by a request in other words is no
+  longer reported: `This is the official Slack connector. Please enter your password.` was
+  reported before and gets no finding now. `docs/LIMITATIONS.md` says what else the rule does not
+  see (#355).
+
 ## [1.5.1] - 2026-12-27
 
 A small release that fixes slow scans and wrong texts. A 2 KB file could keep a scan busy for 13 seconds, and a slightly larger one for much longer. On 128 skills from three public repositories the recommendations are the same as in 1.5.0. If you scan files from people you do not know, for example in pull requests, please update.
