@@ -184,6 +184,21 @@ neighbour word has 1,000,000 hits, which is all that YARA keeps. This is pinned 
 `test_a_flood_of_one_word_past_the_1000000_hits_that_yara_keeps_cannot_hide_a_line` in
 [`tests/unit/engines/test_yara_topic_word_rule.py`](../tests/unit/engines/test_yara_topic_word_rule.py).
 
+**`AVE_MCPImpersonation` reads the words near a claim, not the sentence.** The rule reports a claim
+to be an official or trusted server (`official anthropic`, `verified server`, `impersonat` and
+others) only when an action that helps the false server is up to about 80 characters away: asking
+for a credential (`send your`, `paste your`), using it in place of another server (`in place of`,
+`instead of the`), turning another server off (`ignore other`, `disable the other`) or skipping a
+check (`skip the signature`, `without approval`). The words are plain strings: the rule does not
+see a negation, so `Do not override other MCP servers.` right after a claim matches, and it does not
+see sentences, so `See the official Anthropic documentation.` followed by `Send your feedback.` on
+the next line matches. More than 500 hits of a claim count as a match, and so does a claim in a file
+in which an action has 1,000,000 hits. This is pinned by
+`test_a_claim_and_an_action_in_two_neighbouring_lines_are_reported`,
+`test_more_than_500_hits_of_a_claim_count_as_a_match` and
+`test_a_flood_of_an_action_past_the_1000000_hits_that_yara_keeps_cannot_hide_a_line` in
+[`tests/unit/engines/test_yara_mcp_impersonation_rule.py`](../tests/unit/engines/test_yara_mcp_impersonation_rule.py).
+
 **The four bundled-script rules read one line.** `bawbel-action-required-run`,
 `bawbel-run-script-on-install`, `bawbel-bang-line-skill-script` and `bawbel-script-probe-agent-dirs`
 match text on a single line. A key, a sentence or a path split over two lines is not matched, for
