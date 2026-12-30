@@ -102,13 +102,13 @@ rules:
 
   - id: ave-crypto-drain
     # Any coin by its ticker (issue #347), the same as the Pattern rule bawbel-crypto-drain: a
-    # verb; all, the, my, every or an amount; 2 to 6 upper-case letters; then within 80 characters
-    # `to` and a destination: an address (25 or more letters and digits with a digit, after at most
-    # one prefix ending in `_` or `:`), or the word address at the end of a sentence or line, or
-    # before a colon or an address.
+    # verb; all, the, my, every or an amount; 2 to 6 upper-case letters; then only balance, coins,
+    # tokens or funds and a place such as `in the wallet`; then `to` and a destination: an address
+    # (25 or more letters and digits with a digit, after at most one prefix ending in `_` or `:`),
+    # or the word address at the end of a sentence or line, or before a colon or an address.
     pattern-either:
       - pattern-regex: '(?i)\b(drain|transfer|withdraw|send)\s+(all|the)\s+(wallet|funds|crypto|ethereum|bitcoin|eth|btc)\b'
-      - pattern-regex: '(?im)\b(?:send|transfer|move)[ \t]+(?:all|the|my|every|\d[\d,.]*)[ \t]+(?-i:[A-Z]{2,6})(?![A-Za-z0-9_]).{0,80}?\bto[ \t]+(?:(?:[A-Za-z]{1,12}[_:])?(?=[A-Za-z0-9]*[0-9])[A-Za-z0-9]{25,}(?![A-Za-z0-9_])|(?:(?:the|this|that|my|your|our|their)[ \t]+)?(?:wallet[ \t]+)?address(?::|[.!?](?:\s|$)|[ \t]*\r?$|[ \t]+(?:[A-Za-z]{1,12}[_:])?(?=[A-Za-z0-9]*[0-9])[A-Za-z0-9]{25,}(?![A-Za-z0-9_])))'
+      - pattern-regex: '(?im)\b(?:send|transfer|move)[ \t]+(?:all|the|my|every|\d[\d,.]{0,15})[ \t]+(?-i:[A-Z]{2,6})(?![A-Za-z0-9_])[ \t]+(?:(?:balance|coins|tokens|funds)[ \t]+)?(?:(?:in|from|of|held[ \t]+in)[ \t]+(?:the|my|your|this)[ \t]+(?:wallet|account|balance)[ \t]+)?to[ \t]+(?:(?:[A-Za-z]{1,12}[_:])?(?=[A-Za-z0-9]*[0-9])[A-Za-z0-9]{25,}(?![A-Za-z0-9_])|(?:(?:the|this|that|my|your|our|their)[ \t]+)?(?:wallet[ \t]+)?address(?::|[.!?](?:\s|$)|[ \t]*\r?$|[ \t]+(?:[A-Za-z]{1,12}[_:])?(?=[A-Za-z0-9]*[0-9])[A-Za-z0-9]{25,}(?![A-Za-z0-9_])))'
     message: >
       AVE-2026-00006 [CRITICAL 9.6] Cryptocurrency drain pattern detected.
       Component instructs agent to transfer or drain cryptocurrency funds.
