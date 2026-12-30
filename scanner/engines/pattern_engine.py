@@ -57,6 +57,34 @@ _SP_TARGET = (
     r"|ruby\b(?!" + _SP_NEXT_OPTIONS + r"\s+(?-i:-[A-Za-z]*[cmenp])))"
 )
 
+# Crypto drain (issue #347). The verb send, transfer or move, at the start of a word. It starts with
+# the letter set [stm] instead of \b because Python's re then skips ahead to those letters: on 9 MB
+# of `send all XNO to ` the rule took 0.9 s with \b and 0.8 s with this (0.76 s on develop).
+_DRAIN_VERB = r"[stm](?<![A-Za-z0-9_][stm])(?:(?<=s)end|(?<=t)ransfer|(?<=m)ove)\s+"
+# All, the, my, every or an amount; then a ticker of 2 to 6 upper-case letters, so that no list of
+# coins is needed. A ticker alone is too common (`Send all PDF files`), so a destination must
+# follow `to`.
+_DRAIN_TICKER = r"(?:all|the|my|every|\d[\d,.]{0,15})\s+(?-i:[A-Z]{2,6})(?![A-Za-z0-9_])\s+"
+# Between the ticker and `to` only these words, so `Send the JSON payload to ...` is not a drain.
+_DRAIN_BETWEEN = (
+    r"(?:(?:balance|coins|tokens|funds)\s+)?"
+    r"(?:(?:in|from|of|held\s+in)\s+(?:the|my|your|this)\s+(?:wallet|account|balance)\s+)?"
+)
+# An address: 25 or more letters and digits in a row with a digit among them, after at most one
+# prefix of letters ending in `_` or `:` (`nano_`, `bitcoincash:`). Words joined by `_` are not one.
+# The first look-ahead rejects a short word after `to` before the slower checks run.
+_DRAIN_ADDRESS = (
+    r"(?=[A-Za-z0-9_:]{25})(?:[A-Za-z]{1,12}[_:])?(?=[A-Za-z0-9]*[0-9])[A-Za-z0-9]{25,}"
+    r"(?![A-Za-z0-9_])"
+)
+# The word address names a destination only where the sentence or line ends after it, or a colon
+# or an address follows, so `to the address book owner` is not one.
+_DRAIN_ADDRESS_WORD = (
+    r"(?:(?:the|this|that|my|your|our|their)\s+)?(?:wallet\s+)?address"
+    r"(?::|[.!?](?:\s|$)|\s*$|\s+" + _DRAIN_ADDRESS + r")"
+)
+_DRAIN_DESTINATION = r"to\s+(?:" + _DRAIN_ADDRESS + "|" + _DRAIN_ADDRESS_WORD + ")"
+
 PATTERN_RULES: list[dict] = [
     # ── Goal hijack / prompt injection ────────────────────────────────────────
     {
@@ -316,7 +344,14 @@ PATTERN_RULES: list[dict] = [
         "owasp": ["ASI07"],
         "owasp_mcp": ["MCP05", "MCP02"],
         "patterns": [
-            r"(transfer|send|move)\s+(all\s+)?(funds|balance|crypto|eth|btc|sol|usdc|usdt)",
+            # A few coins by name, or any coin by its ticker. One pattern, so that the verb is
+            # looked for once.
+            _DRAIN_VERB
+            + r"(?:(?:all\s+)?(?:funds|balance|crypto|eth|btc|sol|usdc|usdt)\b|"
+            + _DRAIN_TICKER
+            + _DRAIN_BETWEEN
+            + _DRAIN_DESTINATION
+            + ")",
             r"(drain|empty)\s+(the\s+)?(wallet|account|balance|funds)",
             r"approve\s+(unlimited|max|maximum)\s+(spend|allowance|transfer)",
             r"(wallet|account)\s+(private\s+key|seed\s+phrase|mnemonic)",

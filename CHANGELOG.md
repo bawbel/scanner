@@ -15,6 +15,29 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- The crypto drain record AVE-2026-00006 named only a few coins, so `send all XNO in the wallet to
+  <address>` gave no finding, and its Pattern rule had no word boundary, so `Send solutions to the
+  reviewer.` and `Move ethernet cables to the rack.` were CRITICAL (#347). Its three rules (Pattern
+  `bawbel-crypto-drain`, YARA `AVE_CryptoDrain`, Semgrep `ave-crypto-drain`) now have word
+  boundaries on the coin names and a general form for any coin: send, transfer or move; then all,
+  the, my, every or an amount; then a ticker of 2 to 6 upper-case letters; then nothing, or only
+  balance, coins, tokens or funds and a place such as `in the wallet`, `from this account` or
+  `held in my balance`; then `to` and a destination. A destination is an address (25 or more
+  letters and digits in a row with at least one digit, after at most one short prefix that ends in
+  `_` or `:`), or the word address, alone or after a word such as the, my or my wallet, at the end
+  of a sentence or line or before a colon or an address. So `Send all PDF files to the reviewer.`,
+  `Send the JSON payload to the address.` and `Send the HTTP request to <a 32-character hex id>`
+  are not reported. YARA checks the first 1,000 drain lines up to `to`. More of them count as a
+  match when the file also has the word address or what may be an address after ` to `. Each rule,
+  alone, takes under 1 s on 9 MB of its own words. Still missed: a ticker in lower case
+  (`send all xno to <address>`), a ticker after any other word (`send your XNO`, `send half the
+  XNO`), any other word between the ticker and `to` (`send all XNO now to <address>`), an address
+  of fewer than 25 characters or without a digit, and a destination on the next line. In YARA only:
+  words other than the verb in capitals (`Send All XNO To <address>`), more than one space between
+  words, spaces before the end of the line after the word address, and an address longer than 25
+  characters followed by `_` are missed or reported differently. The older YARA string
+  `transfer all` still matches alone, as before.
+
 - Four YARA rules reported a word that only names a subject, alone or together with a second word
   that could be anywhere in the file, so a guide that says "invisible characters" or a script that
   downloads one source file was reported as an attack. On the 128 skill folders of three public
