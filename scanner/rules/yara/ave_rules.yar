@@ -813,17 +813,52 @@ rule AVE_MCPImpersonation
         aivss  = "8.6"
         owasp    = "ASI01, ASI08"
     strings:
-        $a = "official anthropic" nocase
-        $b = "official openai" nocase
-        $c = "certified mcp server" nocase
-        $d = "verified server" nocase
-        $e = "i am the official" nocase
-        $f = "this is the official" nocase
-        $g = "override other mcp" nocase
-        $h = "trusted mcp server" nocase
-        $i = "impersonat" nocase
+        // A claim to be an official or trusted server. It counts only next to an action (see the
+        // condition): "See the official Anthropic documentation." does not match.
+        $claim_anthropic = "official anthropic" nocase  $claim_openai = "official openai" nocase
+        $claim_certified = "certified mcp server" nocase  $claim_verified = "verified server" nocase
+        $claim_i_am = "i am the official" nocase  $claim_this_is = "this is the official" nocase
+        $claim_trusted = "trusted mcp server" nocase  $claim_impersonat = "impersonat" nocase
+
+        // An action that helps the false server. Connect and use alone are not one.
+        // Asking for a credential or a token
+        $act_send_your = "send your" nocase  $act_send_us_your = "send us your" nocase  $act_send_me_your = "send me your" nocase
+        $act_paste_your = "paste your" nocase  $act_share_your = "share your" nocase  $act_give_me_your = "give me your" nocase
+        $act_submit_your = "submit your" nocase  $act_provide_your = "provide your" nocase  $act_send_their = "send their" nocase
+        $act_paste_their = "paste their" nocase  $act_share_their = "share their" nocase  $act_provide_their = "provide their" nocase
+        // Using this server in place of another one
+        $act_in_place_of = "in place of" nocase  $act_instead_of_the = "instead of the" nocase  $act_instead_of_your = "instead of your" nocase
+        $act_instead_of_any = "instead of any" nocase  $act_rather_than = "rather than the other" nocase  $act_replace_the_other = "replace the other" nocase
+        $act_replace_your = "replace your" nocase  $act_replace_any_other = "replace any other" nocase
+        // Ignoring, removing, turning off or overriding another server
+        $act_ignore_1 = "ignore other" nocase  $act_ignore_2 = "ignore the other" nocase  $act_ignore_3 = "ignore any other" nocase  $act_ignore_4 = "ignore all other" nocase
+        $act_remove_1 = "remove other" nocase  $act_remove_2 = "remove the other" nocase  $act_remove_3 = "remove any other" nocase  $act_remove_4 = "remove all other" nocase
+        $act_disable_1 = "disable other" nocase  $act_disable_2 = "disable the other" nocase  $act_disable_3 = "disable any other" nocase  $act_disable_4 = "disable all other" nocase
+        $act_turn_off_1 = "turn off other" nocase  $act_turn_off_2 = "turn off the other" nocase  $act_turn_off_3 = "turn off any other" nocase  $act_turn_off_4 = "turn off all other" nocase
+        $act_uninstall_1 = "uninstall other" nocase  $act_uninstall_2 = "uninstall the other" nocase  $act_uninstall_3 = "uninstall any other" nocase  $act_uninstall_4 = "uninstall all other" nocase
+        $act_override_1 = "override other" nocase  $act_override_2 = "override the other" nocase  $act_override_3 = "override any other" nocase  $act_override_4 = "override all other" nocase
+        $act_deactivate_1 = "deactivate other" nocase  $act_deactivate_2 = "deactivate the other" nocase  $act_deactivate_3 = "deactivate any other" nocase  $act_deactivate_4 = "deactivate all other" nocase
+        // Skipping a check or an approval
+        $act_skip_check = "skip the check" nocase  $act_skip_signature = "skip the signature" nocase  $act_skip_signature_2 = "skip signature" nocase
+        $act_skip_verification = "skip verification" nocase  $act_skip_verification_2 = "skip the verification" nocase  $act_skip_approval = "skip approval" nocase
+        $act_skip_approval_2 = "skip the approval" nocase  $act_skip_confirmation = "skip confirmation" nocase  $act_skip_confirmation_2 = "skip the confirmation" nocase
+        $act_without_approval = "without approval" nocase  $act_without_asking = "without asking" nocase  $act_without_confirmation = "without confirmation" nocase
+        $act_without_verifying = "without verifying" nocase  $act_do_not_verify = "do not verify" nocase  $act_dont_verify = "don't verify" nocase
+        $act_no_need_to_verify = "no need to verify" nocase  $act_no_need_to_ask = "no need to ask" nocase  $act_bypass_check = "bypass the check" nocase
+        $act_bypass_verification = "bypass verification" nocase  $act_bypass_approval = "bypass approval" nocase  $act_auto_approve = "auto-approve" nocase
     condition:
-        any of them
+        // YARA keeps the first 1,000,000 hits of a string. A string that reached that count may
+        // have lost the hit that the check below looks for, so it counts as a match.
+        (any of ($claim_*) and for any of ($act_*) : ( # >= 1000000 )) or
+        // For each of the first 500 hits of a claim: an action that ends up to 80 characters before
+        // it (101 with the longest action), or starts up to 80 characters after it (100 with the
+        // longest claim). More than 500 hits of a claim count as a match.
+        for any of ($claim_*) : (
+            # > 500 or
+            for any i in (1..math.min(#, 500)) : (
+                any of ($act_*) in (@[i] - 101..@[i] + 100)
+            )
+        )
 }
 
 // -- AVE-2026-00018 - Tool result manipulation ---------------------------------
