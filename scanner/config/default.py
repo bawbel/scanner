@@ -192,12 +192,17 @@ def env_int(var: str, default: int, minimum: int = 1) -> int:
 # Outbound HTTP: one timeout for server-card fetches and MCP registry lookups.
 HTTP_TIMEOUT_SEC = env_int("BAWBEL_HTTP_TIMEOUT_SEC", 10)
 
-# YARA: the seconds that all YARA rules may take for one file (one call of rules.match). A file that takes
-# longer makes the engine degraded with reason "timeout", and the file is REVIEW at best, never ALLOW.
+# YARA: the seconds that the first call, with all YARA rules, may take for one file (one call of rules.match).
 # Measured on the 2,516 text files of the three pinned skill repositories: the slowest file takes 5.5 ms and a
-# normal 9.9 MB text 0.14 s, so 10 s is 70 times the second. A 9.1 MB file of one repeated word takes 10 s to
-# 27 s (issue #338).
-YARA_TIMEOUT_SEC = env_int("BAWBEL_YARA_TIMEOUT_SEC", 10)
+# normal 9.9 MB text 0.14 s, so 3 s is 20 times the second. A 9.1 MB file of one repeated word takes 10 s to
+# 27 s (issue #338). When the call reaches the limit, each rule runs alone (issue #372): YARA_RULE_TIMEOUT_SEC
+# seconds for each rule, and YARA_SECOND_PASS_TIMEOUT_SEC seconds for the whole second pass, with the compile
+# of the single rules in it. The library takes whole seconds only. A rule that does not finish, or is not
+# started because less than 1 s of the second pass is left, makes the engine degraded with reason "timeout",
+# and the file is REVIEW at best, never ALLOW.
+YARA_TIMEOUT_SEC = env_int("BAWBEL_YARA_TIMEOUT_SEC", 3)
+YARA_RULE_TIMEOUT_SEC = env_int("BAWBEL_YARA_RULE_TIMEOUT_SEC", 1)
+YARA_SECOND_PASS_TIMEOUT_SEC = env_int("BAWBEL_YARA_SECOND_PASS_TIMEOUT_SEC", 10)
 
 # AVE records. Findings link to {AVE_API_URL}/records/{ave_id} as ave_url and
 # piranha_url (same value until 2.0).
