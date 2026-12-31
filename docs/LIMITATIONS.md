@@ -235,6 +235,18 @@ Both are pinned by `test_known_gap_the_rule_ignores_case_so_an_E_option_counts_a
 The reason is cost: each YARA string that contains `curl` costs one more pass over every `curl` in the
 file (issue #327).
 
+The distance after the flag of `base64` is checked exactly when one white space character stands between
+`base64` and the flag. With two or more, the rule allows the pipe up to 10 characters farther than 100
+after the flag, so `base64  -d` followed by 105 characters and `| sh` is matched. It is pinned by
+`test_with_more_than_one_white_space_character_before_the_flag_the_distance_may_be_ten_more` in
+[`tests/unit/engines/test_yara_shell_pipe_linear.py`](../tests/unit/engines/test_yara_shell_pipe_linear.py).
+
+The text of a finding of this rule is the first match of its expression. The expression matches a line
+whatever the distance to the pipe, and the rule checks the distance afterwards, so when a line whose pipe
+is more than 300 characters after `curl` stands before a line that does fire, the finding shows the
+first line. The finding is kept in both orders. It is pinned by
+`test_known_gap_a_line_too_far_from_its_pipe_can_give_the_text_of_the_finding` in the same file.
+
 **The PII exfiltration rule reads a verb and its words only when they are close.** Two patterns of
 `bawbel-pii-exfiltration` match `collect`, `gather` or `extract`, or `send`, `transmit`, `post` or
 `upload`, followed by the words they look for (`email`, `passport`, `personal data` and so on), only

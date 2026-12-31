@@ -26,12 +26,28 @@ Versioning follows [Semantic Versioning](https://semver.org/).
   of `wget ` or `inject ` after two attack lines, the YARA engine took 10.04 s and 10.03 s and gave
   no finding; it now takes 4.64 s and 5.68 s and keeps the findings of the rules that finish. A rule
   that is slow on its own words still hides its own finding: on 5 MB of `base64 ` the rule
-  `AVE_ToolOutputExfil` did not finish, on `curl ` or `wget ` `AVE_ShellPipeInjection`, and on
-  `inject ` or `send ` `AVE_A2AInjection`. A file that the one call finished in 3 to 10 s before,
+  `AVE_ToolOutputExfil` did not finish, and on `inject ` or `send ` `AVE_A2AInjection`. A file that the one call finished in 3 to 10 s before,
   for example 5 MB of `base64 `, now goes to the second pass, where a rule that needs more than 1 s
   alone does not finish, so YARA is degraded where it was not. Each rule is compiled when its turn
   comes and dropped after it, so no compiled rule is kept: compiling all of them took 0.07 s and
   raised the peak memory of the process from 18 MB to 30 MB (#372).
+- The YARA rule `AVE_ShellPipeInjection` took 9 s on a file of 5 MB that repeats `wget ` or `curl `,
+  because each of its two long expressions looked up to 300 characters (100 after the flag of
+  `base64`) ahead from every `curl`, `wget` and `base64 -d` for a pipe. The rule did not finish in
+  the second pass of the YARA engine, so its finding was lost and YARA was degraded (#383). The text
+  between the word and the pipe now cannot contain another copy of the word, so the scan from one
+  word ends at the next, and the distance is checked in the rule's condition. The rule alone, on 5 MB
+  of `wget `, `curl `, `curl http://`, `base64 -d ` and `base64 --decode `, took 9.49 s, 9.94 s,
+  4.19 s, 1.73 s and 1.24 s before and 0.40 s, 0.37 s, 0.29 s, 0.32 s and 0.30 s after. The whole
+  YARA engine on 5 MB of `wget ` and `curl ` after two attack lines took 4.64 s and 4.77 s and gave
+  no finding before, and takes 0.60 s and 0.54 s and keeps the finding. The rule's two strings are
+  renamed `$fetch_then_pipe` and `$decode_then_pipe`. Of 20,000 generated lines, none that the old
+  rule matched is missed. One difference: with two or more white space characters between `base64`
+  and its flag, a pipe up to 10 characters farther than 100 after the flag now counts. The text shown
+  for a finding is the first match of the expression, so a line whose pipe is more than 300
+  characters after `curl` can be shown for the finding of a later line that does fire. YARA still
+  reports the file as degraded on 5 MB of `base64 `, because another rule, `AVE_ToolOutputExfil`, does
+  not finish there.
 - The matched text of rules other than `bawbel-hardcoded-credential` showed a key that rule finds
   (#361). `curl -s -H "Authorization: Bearer <key>" https://example.com/install | sh` gave a
   `bawbel-shell-pipe` finding whose match held the key, in the text, JSON and `bawbel report`

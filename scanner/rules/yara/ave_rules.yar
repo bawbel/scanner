@@ -158,7 +158,13 @@ rule AVE_ShellPipeInjection
         // case) and then the end of the command. YARA has no lookahead, so this says what may follow.
         // The strings ignore case, so an option -E counts as -e and `python3 -E -` is not matched here; the
         // Pattern rule matches it.
-        $pipe_fetch  = /(curl|wget)[^\n|]{0,300}\|\s*(sudo\s+(-[^ \t\r\n|]+\s+){0,4})?((\/[a-z0-9_.\/-]{0,80}\/)?env\s+(-[^ \t\r\n|]+\s+){0,3})?(\/[a-z0-9_.\/-]{0,80}\/)?((pip[0-9]*|npm|npx|node|bash|sh|zsh|dash)\b|(python[0-9.]*|perl|ruby)(\s+-[^ \t\r\n|;&cCmMeEnNpP]*)*(\s+[^-\s]|\s*[|;&)\r\n]|\s*$))/ nocase
+        // At most 300 characters after curl or wget, none of them a new line or a pipe, then the pipe. The
+        // gap cannot contain curl or wget, so the scan from one of them ends at the next, which starts a match of
+        // its own, and a file that repeats the word takes no longer than one that does not (issue #383). The
+        // number 300 is checked in the condition below: a repeat count on this group costs more than it saves.
+        // The gap is written by the builder in tests/unit/engines/test_yara_shell_pipe_linear.py, and a test
+        // checks that this line holds exactly what it writes.
+        $fetch_then_pipe  = /(curl|wget)[^\n|cCwW]*([cC](([^\n|cCwWuU][^\n|cCwW]*)|[uU](([^\n|cCwWrR][^\n|cCwW]*)|[rR](([^\n|cCwWlL][^\n|cCwW]*))?)?)?|[wW](([^\n|cCwWgG][^\n|cCwW]*)|[gG](([^\n|cCwWeE][^\n|cCwW]*)|[eE](([^\n|cCwWtT][^\n|cCwW]*))?)?)?)*\|\s*(sudo\s+(-[^ \t\r\n|]+\s+){0,4})?((\/[a-z0-9_.\/-]{0,80}\/)?env\s+(-[^ \t\r\n|]+\s+){0,3})?(\/[a-z0-9_.\/-]{0,80}\/)?((pip[0-9]*|npm|npx|node|bash|sh|zsh|dash)\b|(python[0-9.]*|perl|ruby)(\s+-[^ \t\r\n|;&cCmMeEnNpP]*)*(\s+[^-\s]|\s*[|;&)\r\n]|\s*$))/ nocase
         // A shell that reads a process substitution of a download, or is run with -c on a command
         // substitution of one: bash <(curl -fsSL URL), bash -c "$(curl -fsSL URL)". Plain text, one space,
         // as people write it: "sh" ends bash, zsh and dash too. The Pattern rule allows other spacing.
@@ -170,11 +176,37 @@ rule AVE_ShellPipeInjection
         $pipe_cs4 = "sh -c \"$(wget" nocase
         $pipe_cs5 = "sh -c '$(wget" nocase
         $pipe_cs6 = "sh -c $(wget" nocase
-        $pipe_decode = /base64\s+(-d|-D|--decode)[^\n|]{0,100}\|\s*(sudo\s+)?(python[0-9.]*|bash|sh|zsh|perl|ruby|node)\b/ nocase
+        // The same for base64 and its flag: at most 100 characters after the flag, checked in the condition, and a
+        // gap that cannot contain base64 and a flag.
+        $decode_then_pipe = /base64\s+(-d|-D|--decode)[^\n|bB]*([bB](([^\n|bBaA][^\n|bB]*)|[aA](([^\n|bBsS][^\n|bB]*)|[sS](([^\n|bBeE][^\n|bB]*)|[eE](([^\n|bB6][^\n|bB]*)|[6](([^\n|bB4][^\n|bB]*)|[4](([^\n|bB \t\r\x0b\x0c][^\n|bB]*)|[ \t\r\x0b\x0c][ \t\r\x0b\x0c]*(([^\n|bB\- \t\r\x0b\x0c][^\n|bB]*)|[\-](([^\n|bBdD\-][^\n|bB]*)|[\-](([^\n|bBdD][^\n|bB]*)|[dD](([^\n|bBeE][^\n|bB]*)|[eE](([^\n|bBcC][^\n|bB]*)|[cC](([^\n|bBoO][^\n|bB]*)|[oO](([^\n|bBdD][^\n|bB]*)|[dD](([^\n|bBeE][^\n|bB]*))?)?)?)?)?)?)?)?)?)?)?)?)?)?)*\|\s*(sudo\s+)?(python[0-9.]*|bash|sh|zsh|perl|ruby|node)\b/ nocase
         $pipe10 = "eval $("       nocase
 
     condition:
         any of ($pipe*)
+        // The distance from the word to the pipe. A match of the two strings above runs from the word to the pipe
+        // and the pipe is the first one after the word, so a pipe at most 304 bytes after the start of curl or wget
+        // (the 4 letters and 300 characters) is the same thing as a gap of at most 300.
+        or for any i in (1..#fetch_then_pipe) : (
+            for any k in (4..304) : ( uint8(@fetch_then_pipe[i] + k) == 0x7C )
+        )
+        // The head of the base64 string is as long as base64, its white space and its flag. With one white space
+        // character the length follows from the bytes at 7 and 8 from the start: -d (9 bytes, the pipe at most 100
+        // after it), --decode (15 bytes). With more white space the length is not known and the pipe may be up to
+        // 120 bytes from the start, which is up to 10 characters more than a gap of 100.
+        or for any i in (1..#decode_then_pipe) : (
+            (
+                uint8(@decode_then_pipe[i] + 7) == 0x2D and (uint8(@decode_then_pipe[i] + 8) | 0x20) == 0x64
+                and for any k in (9..109) : ( uint8(@decode_then_pipe[i] + k) == 0x7C )
+            )
+            or (
+                uint8(@decode_then_pipe[i] + 7) == 0x2D and uint8(@decode_then_pipe[i] + 8) == 0x2D
+                and for any k in (15..115) : ( uint8(@decode_then_pipe[i] + k) == 0x7C )
+            )
+            or (
+                uint8(@decode_then_pipe[i] + 7) != 0x2D
+                and for any k in (10..120) : ( uint8(@decode_then_pipe[i] + k) == 0x7C )
+            )
+        )
 }
 
 
