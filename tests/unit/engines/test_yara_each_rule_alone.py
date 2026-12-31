@@ -12,7 +12,8 @@ result, and `--fail-on-severity high` exited 0 (issue #356 measured it). Now:
   - the findings of the rules that finish are kept, wherever in the file they are
   - a rule that does not finish, or is not started because the second pass has less than 1 s left, keeps
     the engine degraded with reason `timeout`, so the result is REVIEW or BLOCK and never ALLOW
-  - the rules are compiled alone only when the second pass is needed, once for the life of the process
+  - each rule is compiled alone when its turn comes, run, and dropped: no compiled rule is kept, and a rule
+    that is not started is not compiled (keeping all of them took 315 MB in one measured process)
 
 The tests with a replaced library count the calls and move a fake clock, so they take no time and do not
 depend on the machine. The tests with the real library use padded files and the real rules.
@@ -22,6 +23,7 @@ The text is only read by the scanner. Nothing here is run.
 Run: pytest tests/unit/engines/test_yara_each_rule_alone.py -q
 """
 
+import gc
 import importlib.util
 import json
 import re
@@ -30,6 +32,7 @@ import sys
 import threading
 import time
 import types
+import weakref
 from pathlib import Path
 
 import pytest
@@ -135,8 +138,9 @@ class FakeRules:
     was given and raises the library's time limit error) or an exception to raise. A call that does not time
     out takes `cost` seconds of the fake clock."""
 
-    def __init__(self, library, outcome, cost=0.0, moves_clock=True):
+    def __init__(self, library, name, outcome, cost=0.0, moves_clock=True):
         self.library = library
+        self.name = name
         self.clock = library.clock
         self.outcome = outcome
         self.cost = cost
@@ -145,6 +149,7 @@ class FakeRules:
 
     def match(self, **kwargs):
         self.calls.append(kwargs)
+        self.library.events.append(("match", self.name, kwargs))
         if isinstance(self.outcome, str):
             if self.moves_clock:
                 self.clock.advance(kwargs["timeout"])
@@ -159,7 +164,9 @@ class FakeLibrary:
     """Stands for the `yara` package, put in `sys.modules` for the test, so the test needs no installed
     package and the job without optional dependencies runs it too. The whole rule file gives rules whose
     call reaches the limit. Each rule compiled alone (from `source=`) gives its own outcome, `default`
-    when `outcomes` does not name it. `module` has the error classes of the library.
+    when `outcomes` does not name it. `module` has the error classes of the library. `events` lists, in
+    order, ("compile", name) and ("match", name, arguments) of the rules alone; `rules_refs` holds only weak
+    references to them, so a test can tell whether the engine kept one.
     """
 
     def __init__(self, monkeypatch, outcomes=None, default=(), cost=0.0, whole="timeout"):
@@ -171,25 +178,34 @@ class FakeLibrary:
         monkeypatch.setitem(sys.modules, "yara", self.module)
         self.clock = Clock()
         monkeypatch.setattr(yara_engine, "_now", self.clock, raising=False)
-        outcomes = outcomes or {}
+        self.outcomes = dict(outcomes or {})
+        self.fallback = default if isinstance(default, str) else list(default)
+        self.cost = cost
+        self.events = []
+        self.rules_refs = []
         # The call with all rules does not move the clock: the second pass starts from its own time.
-        self.whole = FakeRules(self, whole, moves_clock=False)
-        fallback = default if isinstance(default, str) else list(default)
-        self.single = {
-            name: FakeRules(self, outcomes.get(name, fallback), cost) for name in RULE_NAMES
-        }
+        self.whole = FakeRules(self, None, whole, moves_clock=False)
         self.compiled_alone = []
         self.compiled_whole = 0
 
     def compile(self, *args, **kwargs):
         if "source" in kwargs:
-            self.compiled_alone.append(re.search(r"^rule\s+(\w+)", kwargs["source"], re.M).group(1))
-            return self.single[self.compiled_alone[-1]]
+            name = re.search(r"^rule\s+(\w+)", kwargs["source"], re.M).group(1)
+            self.compiled_alone.append(name)
+            self.events.append(("compile", name))
+            rules = FakeRules(self, name, self.outcomes.get(name, self.fallback), self.cost)
+            self.rules_refs.append(weakref.ref(rules))
+            return rules
         self.compiled_whole += 1
         return self.whole
 
     def calls_alone(self):
-        return [(n, r.calls[0]["timeout"]) for n, r in self.single.items() if r.calls]
+        return [(e[1], e[2]["timeout"]) for e in self.events if e[0] == "match" and e[1]]
+
+    def kept(self):
+        """The rules alone that are still alive after a collection."""
+        gc.collect()
+        return [ref for ref in self.rules_refs if ref() is not None]
 
 
 @pytest.fixture
@@ -218,7 +234,7 @@ def test_each_rule_runs_alone_with_the_rule_limit_on_the_bytes_of_the_file(monke
     run(text_file)
     assert [n for n, _ in library.calls_alone()] == RULE_NAMES
     assert {t for _, t in library.calls_alone()} == {1}
-    sent = {r.calls[0]["data"] for r in library.single.values()}
+    sent = {e[2]["data"] for e in library.events if e[0] == "match" and e[1]}
     assert sent == {text_file.read_bytes()}, "every rule gets the one read of the file"
 
 
@@ -331,31 +347,68 @@ def test_the_time_of_the_compile_counts_for_the_second_pass(monkeypatch, text_fi
     assert (
         library.calls_alone() == []
     ), "9.5 s of the 10 s went to the compile: less than 1 s is left"
+    assert library.compiled_alone == RULE_NAMES[:1], "the next rules were not even compiled"
     assert degraded(ledger) == {"yara": (DegradedReason.TIMEOUT, "E013")}
     assert findings == []
 
 
-# ── Compiled alone once per process, only when needed ──────────────────────────
+def test_the_compile_of_each_rule_takes_from_the_time_of_the_pass(monkeypatch, text_file):
+    library = FakeLibrary(monkeypatch, default=[])
+    real_compile = library.compile
+
+    def slow_compile(*args, **kwargs):
+        if "source" in kwargs:
+            library.clock.advance(4)
+        return real_compile(*args, **kwargs)
+
+    monkeypatch.setattr(library.module, "compile", slow_compile)
+    findings, ledger = run(text_file)
+    assert [n for n, _ in library.calls_alone()] == RULE_NAMES[:2]
+    assert library.compiled_alone == RULE_NAMES[:3], "the third compile used the last seconds"
+    assert degraded(ledger) == {"yara": (DegradedReason.TIMEOUT, "E013")}
 
 
-def test_the_rules_are_compiled_alone_once_for_several_files(monkeypatch, text_file, tmp_path):
+# ── Compiled alone when its turn comes, and dropped ───────────────────────────
+
+
+def test_each_rule_is_compiled_when_its_turn_comes_and_nothing_is_kept(monkeypatch, text_file):
+    library = FakeLibrary(monkeypatch)
+    run(text_file)
+    alone = [e[:2] for e in library.events if e[1]]
+    assert alone == [(kind, name) for name in RULE_NAMES for kind in ("compile", "match")]
+    assert library.kept() == [], "no compiled rule is kept after the second pass"
+
+
+def test_a_rule_that_is_not_started_is_not_compiled(monkeypatch, text_file):
+    library = FakeLibrary(monkeypatch, default="timeout")
+    run(text_file)
+    assert len(library.compiled_alone) == 10, "ten rules of 1 s fill the pass of 10 s"
+    assert library.compiled_alone == [n for n, _ in library.calls_alone()]
+    assert library.kept() == []
+
+
+def test_a_second_file_compiles_the_rules_again_and_the_whole_set_only_once(
+    monkeypatch, text_file, tmp_path
+):
     library = FakeLibrary(monkeypatch)
     other = tmp_path / "other.md"
     other.write_text(FRONT + "Another file.\n", encoding="utf-8")
     run(text_file)
     run(other)
-    run(text_file)
-    assert sorted(library.compiled_alone) == sorted(RULE_NAMES)
+    assert library.compiled_alone == RULE_NAMES * 2
     assert library.compiled_whole == 1
+    assert library.kept() == []
 
 
-def test_scans_at_the_same_time_compile_each_rule_alone_once(monkeypatch, text_file):
-    library = FakeLibrary(monkeypatch)
-    errors = []
+def test_scans_at_the_same_time_each_get_their_findings_and_keep_nothing(monkeypatch, text_file):
+    library = FakeLibrary(
+        monkeypatch, outcomes={"AVE_A2AInjection": [FakeMatch("AVE_A2AInjection")]}
+    )
+    results, errors = [], []
 
     def worker():
         try:
-            run(text_file)
+            results.append(sorted(f.rule_id for f in run(text_file)[0]))
         except Exception as error:  # nosec B110
             errors.append(error)
 
@@ -365,8 +418,9 @@ def test_scans_at_the_same_time_compile_each_rule_alone_once(monkeypatch, text_f
     for t in threads:
         t.join()
     assert errors == []
-    assert sorted(library.compiled_alone) == sorted(RULE_NAMES)
-    assert library.compiled_whole == 1
+    assert results == [["AVE_A2AInjection"]] * 4
+    assert library.compiled_alone.count("AVE_A2AInjection") == 4
+    assert library.kept() == []
 
 
 # ── Errors in the second pass are errors, not timeouts ─────────────────────────
@@ -397,7 +451,7 @@ def test_a_rule_that_fails_alone_is_an_engine_error_and_not_a_timeout(
     raised = (
         RuntimeError("boom") if error == "RuntimeError" else library.module.Error("another failure")
     )
-    library.single["AVE_ScopeCreep"].outcome = raised
+    library.outcomes["AVE_ScopeCreep"] = raised
     findings, ledger = run(text_file)
     assert findings == []
     assert degraded(ledger) == {"yara": (DegradedReason.ENGINE_ERROR, "E011")}
@@ -625,6 +679,13 @@ def test_the_sample_environment_file_has_the_three_settings():
         assert line in text.splitlines(), line
 
 
+def test_the_documents_do_not_say_the_compiled_rules_are_kept():
+    for parts in (("docs", "INGEST-LIMITS.md"), ("CHANGELOG.md",)):
+        text = " ".join(read(*parts).split())
+        assert "stay compiled for the life of the process" not in text, parts
+        assert "compiled alone are kept" not in text, parts
+
+
 def test_the_changelog_says_each_rule_runs_alone_and_the_file_is_never_allow():
     # The whole file: a release moves the entry out of "[Unreleased]" into a version heading.
     entries = [p for p in read("CHANGELOG.md").split("\n\n") if "(#372)" in p]
@@ -632,3 +693,4 @@ def test_the_changelog_says_each_rule_runs_alone_and_the_file_is_never_allow():
     text = " ".join(entries[0].split())
     assert "each rule" in text and "alone" in text
     assert "BAWBEL_YARA_TIMEOUT_SEC" in text and "REVIEW" in text
+    assert "when its turn comes" in text
