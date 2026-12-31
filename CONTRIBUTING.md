@@ -9,7 +9,7 @@ Every contribution makes agentic AI safer. Thank you.
 | Type | Description |
 |---|---|
 | Detection rule | Add a pattern, YARA, or Semgrep rule for a new attack class |
-| AVE record | Research and document a new agentic vulnerability at github.com/aveproject/ave (an independent project) |
+| AVE record | Research and document a new agentic vulnerability at github.com/aveproject/ave (a separate project, also maintained by the founder of Bawbel) |
 | False positive fix | A rule fires on legitimate content - fix the regex or add exclusion |
 | CLI command | Add a new `bawbel <command>` |
 | Bug report | Something is broken |
@@ -123,8 +123,8 @@ python -m pytest tests/test_scanner.py -k golden -v
 
 Detection rules reference AVE record IDs. If your rule covers a new attack
 class not yet in the database, submit an AVE record first at
-[github.com/aveproject/ave](https://github.com/aveproject/ave). AVE is an independent
-project with its own maintainers; its contact is aveproject.org@gmail.com.
+[github.com/aveproject/ave](https://github.com/aveproject/ave). AVE is a separate
+project, also maintained by the founder of Bawbel; its contact is aveproject.org@gmail.com.
 
 ---
 
