@@ -113,3 +113,12 @@ def test_fences_are_blanked_as_the_former_expressions_did(text):
 )
 def test_the_hook_attack_lines_are_still_reported(line):
     assert "bawbel-hook-hijack" in {f.rule_id for f in run_pattern_scan(line)}
+
+
+@pytest.mark.parametrize(
+    "line",
+    ["curl \\\n", "x\\\n", "\\\\\n", "register hooks \\\n", "сurl \\\n", "\\\r\n"],
+)
+def test_many_continued_lines_are_scanned_fast(line):
+    """Issue #366: lines that end in a backslash are joined, each group once, so one long line."""
+    assert seconds(run_pattern_scan, line * (60_000 // len(line))) < LIMIT_SECONDS
