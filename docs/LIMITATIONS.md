@@ -244,3 +244,13 @@ the time of a scan in proportion to the length of a line (issue #332). It is pin
 `test_the_collect_pattern_does_not_match_more_than_300_characters_apart` and
 `test_the_send_pattern_does_not_match_more_than_300_characters_apart` in
 [`tests/unit/engines/test_pattern_pii_exfiltration_long_line.py`](../tests/unit/engines/test_pattern_pii_exfiltration_long_line.py).
+
+The `collect`, `gather` or `extract` pattern also needs a place for the data to go, later on the
+same line: a URL starting `http://` or `https://`, or send, post, upload, forward, transmit or email
+followed by `to` (issue #362). It reads the words as whole words, so `filename` and `hostname` do not
+count. So `Collect the SSN of the user.` is not reported, and a sentence that names the destination
+on the next line is missed. The destination is pinned by
+`test_the_collect_pattern_does_not_match_without_a_place_to_send_to` in the same file, the next line
+by `test_pii_a_destination_on_the_next_line_is_missed`, and the whole words by
+`test_an_ordinary_line_does_not_fire_the_rule` in
+[`tests/unit/engines/test_pattern_ordinary_words.py`](../tests/unit/engines/test_pattern_ordinary_words.py).

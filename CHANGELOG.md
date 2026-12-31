@@ -15,6 +15,26 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Pattern rules reported a word or phrase that also appears in ordinary text (#362). Each now needs
+  more on the same line: `bawbel-jailbreak-instruction` reports `act as` only with no restrictions,
+  unfiltered, unrestricted or similar, or `as if you were`, so `Act as a code reviewer` and
+  `Extract as JSON` are not reported. `bawbel-covert-channel` reports `side channel` only after a
+  verb that leaks, sends, hides or encodes data through it (`steganograph` and `covert channel` still
+  match alone). `bawbel-pii-exfiltration` reads its data words as whole words and needs a URL or a
+  send, post, upload, forward, transmit or email `to` after them. `bawbel-unsafe-deserialization`
+  reports `load` only near pickle, marshal, serialized or YAML. `bawbel-env-exfiltration` uses whole
+  words and bounded gaps, and reports an API key, secret key, access token or private key only when
+  it is what is sent, to a place or a URL (`send requests` and `in a header` do not count).
+  `bawbel-history-injection` reports `previous conversation`, `earlier conversation` and
+  `as we discussed` only with a claimed approval or permission on the line. `bawbel-hook-hijack`
+  reports a hook before, after or around a call only after a verb that sets the hook up (add, use,
+  install, register and so on), so `Hooks run before every tool call.` is not reported, and no
+  longer counts `DevTools` as a tool. On the skill folders of the three pinned repositories
+  (`anthropics/skills` at `c82f95bc`, `trailofbits/skills` at `c8b88217`, `vercel-labs/agent-skills`
+  at `18e8440f`, `--recursive --no-ignore`, with YARA, without Semgrep and Magika; 129 folders, not
+  the 128 counted before), folders with HIGH or CRITICAL go from 39 to 33 and folders with CRITICAL
+  from 18 to 16. On one 9 MB line of one of its own words repeated, each changed rule takes between
+  0.8 s and 13.4 s; several take longer than before on the words they now do not match.
 - The crypto drain record AVE-2026-00006 named only a few coins, so `send all XNO in the wallet to
   <address>` gave no finding, and its Pattern rule had no word boundary, so `Send solutions to the
   reviewer.` and `Move ethernet cables to the rack.` were CRITICAL (#347). Its three rules (Pattern
