@@ -23,15 +23,15 @@ Versioning follows [Semantic Versioning](https://semver.org/).
   second pass (`BAWBEL_YARA_SECOND_PASS_TIMEOUT_SEC`). The findings of the rules that finish are
   kept. A rule that does not finish, or is not started because less than 1 s of the pass is left,
   keeps YARA degraded with reason `timeout`, so the file is REVIEW or BLOCK and never ALLOW. On 5 MB
-  of `wget ` or `inject ` after two attack lines, the YARA engine took 10.03 s and gave no finding;
-  it now takes 4.54 s and 5.62 s and keeps the findings of the rules that finish. A rule that is
-  slow on its own words still hides its own finding: on 5 MB of `base64 ` the rule
+  of `wget ` or `inject ` after two attack lines, the YARA engine took 10.04 s and 10.03 s and gave
+  no finding; it now takes 4.64 s and 5.68 s and keeps the findings of the rules that finish. A rule
+  that is slow on its own words still hides its own finding: on 5 MB of `base64 ` the rule
   `AVE_ToolOutputExfil` did not finish, on `curl ` or `wget ` `AVE_ShellPipeInjection`, and on
   `inject ` or `send ` `AVE_A2AInjection`. A file that the one call finished in 3 to 10 s before,
   for example 5 MB of `base64 `, now goes to the second pass, where a rule that needs more than 1 s
-  alone does not finish, so YARA is degraded where it was not. The 39 rules compiled alone are kept
-  for the life of the process: the first file that needs the second pass takes 0.10 s more to
-  compile them and raises the peak memory of the process from 28 MB to 343 MB (#372).
+  alone does not finish, so YARA is degraded where it was not. Each rule is compiled when its turn
+  comes and dropped after it, so no compiled rule is kept: compiling all of them took 0.05 s and
+  raised the peak memory of the process from 18 MB to 28 MB (#372).
 
 - The crypto drain record AVE-2026-00006 named only a few coins, so `send all XNO in the wallet to
   <address>` gave no finding, and its Pattern rule had no word boundary, so `Send solutions to the

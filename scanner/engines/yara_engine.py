@@ -63,9 +63,6 @@ def _compiled_rules(yara_module):
 # The clock of the second pass. A test replaces it.
 _now = time.monotonic
 
-# Each rule compiled alone, built only when the one call with all rules reaches its limit, and kept for the
-# life of the process like the whole set (issue #372). Same lock, same key as `_compiled`.
-_compiled_alone: Optional[tuple[object, str, dict[str, object]]] = None
 _RULE_START = re.compile(r"^rule\s+(\w+)", re.M)
 
 
@@ -81,25 +78,6 @@ def _split_rules(text: str) -> list[tuple[str, str]]:
     return [(m.group(1), header + text[m.start() : end]) for m, end in zip(starts, ends)]
 
 
-def _rules_alone(yara_module) -> dict[str, object]:
-    """
-    Each rule of YARA_RULES_PATH compiled alone, by name, compiled on first use and then kept (per compile
-    function and rules path, like `_compiled_rules`). A compile that raises is not kept: the error goes to
-    the caller.
-    """
-    global _compiled_alone
-    path = str(YARA_RULES_PATH)
-    with _compiled_lock:
-        kept = _compiled_alone
-        if kept is None or kept[0] is not yara_module.compile or kept[1] != path:
-            text = YARA_RULES_PATH.read_text(encoding="utf-8")
-            alone = {
-                name: yara_module.compile(source=source) for name, source in _split_rules(text)
-            }
-            _compiled_alone = (yara_module.compile, path, alone)
-        return _compiled_alone[2]
-
-
 def _is_yara_timeout(yara_module, error: Exception) -> bool:
     """True when `error` is the library's timeout error. A module without that class (a test double)
     never matches, so any other error is still reported as an engine error."""
@@ -111,21 +89,27 @@ def _match_each_rule(yara_module, data: bytes, file_path: str) -> tuple[list, li
     """
     Run each rule alone on `data`, after the one call with all rules reached its limit (issue #372).
 
-    Each rule gets YARA_RULE_TIMEOUT_SEC seconds, and the whole pass, with the compile of the single rules in
-    it, gets YARA_SECOND_PASS_TIMEOUT_SEC. The library takes whole seconds, so a rule is not started with
-    less than 1 s left, and the last call gets only what is left: the limits given to the calls add up to
-    the limit of the pass.
+    Each rule gets YARA_RULE_TIMEOUT_SEC seconds, and the whole pass gets YARA_SECOND_PASS_TIMEOUT_SEC. A
+    rule is compiled when its turn comes, run, and dropped before the next: compiled rules are not kept,
+    because keeping all of them took 315 MB (one rule alone is about 8 MB), and a rule that is not started
+    is not compiled. The compile takes from the time of the pass. The library takes whole seconds, so a
+    rule is not started with less than 1 s left, and the last call gets only what is left: the limits
+    given to the calls add up to the limit of the pass.
 
     Returns the matches of the rules that finished and the names of the rules that did not: those that
     reached their limit and those that were not started. Any other error is raised to the caller.
     """
     deadline = _now() + YARA_SECOND_PASS_TIMEOUT_SEC
-    rules_alone = _rules_alone(yara_module)
+    sources = _split_rules(YARA_RULES_PATH.read_text(encoding="utf-8"))
     matches: list = []
     unfinished: list[str] = []
-    for name, rules in rules_alone.items():
+    for name, source in sources:
+        if int(deadline - _now()) < 1:
+            unfinished.append(name)
+            continue
+        rules = yara_module.compile(source=source)
         seconds = min(YARA_RULE_TIMEOUT_SEC, int(deadline - _now()))
-        if seconds < 1:
+        if seconds < 1:  # the compile used the last second
             unfinished.append(name)
             continue
         try:
@@ -134,11 +118,13 @@ def _match_each_rule(yara_module, data: bytes, file_path: str) -> tuple[list, li
             if not _is_yara_timeout(yara_module, error):
                 raise
             unfinished.append(name)
+        finally:
+            del rules
     if unfinished:
         log.warning(
             Logs.YARA_RULES_UNFINISHED,
             len(unfinished),
-            len(rules_alone),
+            len(sources),
             file_path,
             ", ".join(unfinished),
         )
