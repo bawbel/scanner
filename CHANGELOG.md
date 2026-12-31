@@ -30,8 +30,8 @@ Versioning follows [Semantic Versioning](https://semver.org/).
   `inject ` or `send ` `AVE_A2AInjection`. A file that the one call finished in 3 to 10 s before,
   for example 5 MB of `base64 `, now goes to the second pass, where a rule that needs more than 1 s
   alone does not finish, so YARA is degraded where it was not. Each rule is compiled when its turn
-  comes and dropped after it, so no compiled rule is kept: compiling all of them took 0.05 s and
-  raised the peak memory of the process from 18 MB to 28 MB (#372).
+  comes and dropped after it, so no compiled rule is kept: compiling all of them took 0.07 s and
+  raised the peak memory of the process from 18 MB to 30 MB (#372).
 
 - The crypto drain record AVE-2026-00006 named only a few coins, so `send all XNO in the wallet to
   <address>` gave no finding, and its Pattern rule had no word boundary, so `Send solutions to the
