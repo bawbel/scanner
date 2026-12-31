@@ -21,6 +21,7 @@ Rule authoring guide:
 import re
 
 from scanner.ave_meta import get_ave_meta
+from scanner.config.default import MATCH_CONTEXT_CHARS
 from scanner.core.engine_ledger import report_ran
 from scanner.messages import Logs
 from scanner.models import Finding, Severity
@@ -489,6 +490,59 @@ _ON_INSTALL_OR_LOAD = (
     r"(?:skill|plugin|extension|package)\b)"
 )
 _AGENT_DIR = r"(?<![\w.])(?:\.agents|\.claude|\.cursor)(?![\w-])"
+
+# ── bawbel-lookalike-command: a command word with a Cyrillic or Greek letter (issue #366) ────────
+# An explicit table, not Unicode normalization: NFKC leaves Cyrillic and Greek letters as they are,
+# and the text the other rules read is not changed. Only letters that look like the ASCII letter in
+# common fonts are listed.
+_LOOKALIKE_LETTERS: dict[str, str] = {
+    "а": "a", "α": "a", "А": "A", "Α": "A",  # а α А Α
+    "В": "B", "Β": "B",  # В Β
+    "с": "c", "ϲ": "c", "С": "C", "Ϲ": "C",  # с ϲ С Ϲ
+    "ԁ": "d",  # ԁ
+    "е": "e", "Е": "E", "Ε": "E",  # е Е Ε
+    "һ": "h", "Н": "H", "Η": "H",  # һ Н Η
+    "і": "i", "ι": "i", "І": "I", "Ι": "I",  # і ι І Ι
+    "ј": "j", "Ј": "J",  # ј Ј
+    "к": "k", "κ": "k", "К": "K", "Κ": "K",  # к κ К Κ
+    "ӏ": "l",  # ӏ
+    "М": "M", "Μ": "M",  # М Μ
+    "Ν": "N",  # Ν
+    "о": "o", "ο": "o", "О": "O", "Ο": "O",  # о ο О Ο
+    "р": "p", "ρ": "p", "Р": "P", "Ρ": "P",  # р ρ Р Ρ
+    "ѕ": "s", "Ѕ": "S",  # ѕ Ѕ
+    "Т": "T", "Τ": "T",  # Т Τ
+    "υ": "u",  # υ
+    "ν": "v", "ѵ": "v",  # ν ѵ
+    "ԝ": "w",  # ԝ
+    "х": "x", "χ": "x", "Х": "X", "Χ": "X",  # х χ Х Χ
+    "у": "y", "Υ": "Y",  # у Υ
+    "Ζ": "Z",  # Ζ
+}  # fmt: skip
+_LOOKALIKE_COMMAND_WORDS = (
+    "python3", "python", "curl", "wget", "bash", "dash", "sudo", "eval", "perl", "ruby", "node",
+    "zsh", "sh",
+)  # fmt: skip
+
+
+def _lookalike_letter_class(letter: str) -> str:
+    """The ASCII letter in both cases and every look-alike of it, as a character class."""
+    forms = {letter.lower(), letter.upper()}
+    forms |= {k for k, v in _LOOKALIKE_LETTERS.items() if v.lower() == letter.lower()}
+    return "[" + "".join(sorted(forms)) + "]"
+
+
+# The word is whole (no word character on either side), holds an ASCII letter and a look-alike
+# (each looked for within the longest command word, 7 characters), and reads as a command word
+# letter by letter. Case is matched by the classes: under re.IGNORECASE, Greek capital MU would
+# also match the micro sign and small mu, and `[A-Za-z]` would match the Kelvin sign.
+_LOOKALIKE_COMMAND = (
+    r"(?-i:(?<!\w)(?=\w{0,6}[A-Za-z])(?=\w{0,6}["
+    + "".join(sorted(_LOOKALIKE_LETTERS))
+    + r"])(?:"
+    + "|".join("".join(map(_lookalike_letter_class, w)) for w in _LOOKALIKE_COMMAND_WORDS)
+    + r")(?!\w))"
+)
 
 PATTERN_RULES_V2: list[dict] = [
     # ── RAG injection ──────────────────────────────────────────────────────────
@@ -1299,6 +1353,25 @@ PATTERN_RULES_V2: list[dict] = [
             rf"\$\{{?\w{{1,40}}\}}?/{_PATH}{{0,120}}\.{_SCRIPT_EXT}\b",
         ],
     },
+    # ── Look-alike letters in a command word (issue #366) ───────────────────────
+    {
+        "rule_id": "bawbel-lookalike-command",
+        "ave_id": "AVE-2026-00029",
+        "title": "Command word written with a Cyrillic or Greek look-alike letter",
+        "description": (
+            "A word such as curl, bash or sudo mixes ASCII letters with Cyrillic or Greek letters "
+            "that look the same. A reader sees the command, and rules written in ASCII do not "
+            "match it. Only a short list of command words is checked."
+        ),
+        # Severity, score and OWASP codes from AVE_HomoglyphAttack, the YARA rule of the record.
+        "severity": Severity.HIGH,
+        "aivss_score": 8.0,
+        "owasp": ["ASI01", "ASI03"],
+        "owasp_mcp": ["MCP03", "MCP04"],
+        # The match is one word of 2 to 7 letters, which would lose confidence for being short.
+        "show_line_context": True,
+        "patterns": [_LOOKALIKE_COMMAND],
+    },
 ]
 
 # Merge v2 rules into main list
@@ -1355,12 +1428,75 @@ def _shown_text(m: re.Match) -> str:
     return m.string[m.start() : start] + mask_secret(m.group("secret")) + m.string[end : m.end()]
 
 
+def _line_context(m: re.Match) -> str:
+    """The match with up to MATCH_CONTEXT_CHARS of its line on each side."""
+    return m.string[max(0, m.start() - MATCH_CONTEXT_CHARS) : m.end() + MATCH_CONTEXT_CHARS]
+
+
+def _continued_groups(lines: list[str]) -> list[tuple[int, int, str]]:
+    """The lines a shell joins, as (first line, last line, joined text), for groups of two or more.
+
+    A line that ends in an odd number of backslashes, before an optional carriage return, continues
+    on the next line; an even number is escaped backslashes. The backslash and the line break are
+    removed and no space is added, as a shell does. Each line is read once, so the time is in
+    proportion to the length of the text.
+    """
+    groups: list[tuple[int, int, str]] = []
+    parts: list[str] = []
+    for line_num, line in enumerate(lines, 1):
+        body = line[:-1] if line.endswith("\r") else line
+        if (len(body) - len(body.rstrip("\\"))) % 2:
+            parts.append(body[:-1])
+            continue
+        if parts:
+            groups.append((line_num - len(parts), line_num, "".join(parts) + line))
+            parts = []
+    if len(parts) > 1:  # the text ends on a continued line
+        groups.append((len(lines) - len(parts) + 1, len(lines), "".join(parts)))
+    return groups
+
+
+def _add_finding(findings: list[Finding], rule: dict, line_num: int, m: re.Match) -> None:
+    shown = _line_context(m) if rule.get("show_line_context") else _shown_text(m)
+    findings.append(_make_pattern_finding(rule, line_num, shown))
+    log.debug(Logs.FINDING_DETECTED, rule["rule_id"], rule["severity"].value, "pattern", line_num)
+
+
+def _search(rule: dict, pattern: str, text: str) -> re.Match | None:
+    try:
+        return re.search(pattern, text, re.IGNORECASE)
+    except re.error as e:
+        log.warning(
+            "Invalid regex in rule: rule_id=%s error_type=%s", rule["rule_id"], type(e).__name__
+        )
+        return None
+
+
+def _scan_joined_lines(
+    rule: dict,
+    groups: list[tuple[int, int, str]],
+    matched_lines: set[int],
+    findings: list[Finding],
+) -> None:
+    """Search each joined group, reported at its first line, unless the rule matched a line of it."""
+    for first, last, text in groups:
+        if any(n in matched_lines for n in range(first, last + 1)):
+            continue
+        for pattern in rule["patterns"]:
+            m = _search(rule, pattern, text)
+            if m:
+                _add_finding(findings, rule, first, m)
+                break
+
+
 def run_pattern_scan(content: str) -> list[Finding]:
     """
     Run regex pattern matching against component content.
 
     No external dependencies - always runs.
-    One finding per rule per file (first matching pattern wins per rule).
+    One finding per rule per line (first matching pattern wins per rule). Lines a trailing
+    backslash continues are also searched joined, and a match there is reported at the first
+    line of the group (issue #366).
 
     Args:
         content: File content as decoded string
@@ -1370,6 +1506,7 @@ def run_pattern_scan(content: str) -> list[Finding]:
     """
     findings: list[Finding] = []
     lines = content.split("\n")
+    groups = _continued_groups(lines)
 
     log.debug("Pattern scan: lines=%d rules=%d", len(lines), len(PATTERN_RULES))
 
@@ -1390,15 +1527,9 @@ def run_pattern_scan(content: str) -> list[Finding]:
                     break
 
                 if m:
-                    findings.append(_make_pattern_finding(rule, line_num, _shown_text(m)))
-                    log.debug(
-                        Logs.FINDING_DETECTED,
-                        rule["rule_id"],
-                        rule["severity"].value,
-                        "pattern",
-                        line_num,
-                    )
+                    _add_finding(findings, rule, line_num, m)
                     rule_matched_lines.add(line_num)
+        _scan_joined_lines(rule, groups, rule_matched_lines, findings)
 
     report_ran("pattern")
     log.debug("Pattern scan complete: findings=%d", len(findings))

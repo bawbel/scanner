@@ -653,7 +653,7 @@ not change, and `scan()` itself does not compute coverage.
 
 | Engine | What it does | Install |
 |---|---|---|
-| Pattern | <!-- count:pattern_rules -->44<!-- /count --> regex rules, mapped to AVE records where one exists | Always on |
+| Pattern | <!-- count:pattern_rules -->45<!-- /count --> regex rules, mapped to AVE records where one exists | Always on |
 | YARA | <!-- count:yara_rules -->39<!-- /count --> binary and behavioral YARA rules | `[yara]` |
 | Semgrep | <!-- count:semgrep_rules -->41<!-- /count --> structural Semgrep rules | `[semgrep]` |
 | LLM | Semantic analysis of intent and context | `[llm]` |

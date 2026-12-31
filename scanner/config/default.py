@@ -30,6 +30,9 @@ SEMGREP_RULES = RULES_DIR / "semgrep" / "ave_rules.yaml"
 
 MAX_FILE_SIZE_BYTES = int(os.environ.get("BAWBEL_MAX_FILE_SIZE_MB", "10")) * 1024 * 1024
 MAX_MATCH_LENGTH = 80  # chars - prevents CI log leakage
+# Characters of the line shown on each side of a match for a rule whose match is one short word
+# (issue #366): a match under 6 characters costs 0.2 confidence in scanner/core/fp_pipeline.py.
+MATCH_CONTEXT_CHARS = 30
 # Vendor prefixes a masked credential keeps, so a reader can tell which key to rotate (issue #354).
 # Longest first: the first one the secret starts with is kept.
 SECRET_KEY_PREFIXES = ("github_pat_", "sk-proj-", "sk-ant-", "xoxb-", "xoxp-", "ghp_", "sk-")

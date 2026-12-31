@@ -209,6 +209,27 @@ example the same script named under `.agents` on one line and under `.claude` on
 [`tests/unit/engines/test_pattern_bundled_script_rules.py`](../tests/unit/engines/test_pattern_bundled_script_rules.py).
 The rules do not read the script either.
 
+**Only the Pattern engine joins lines that end in a backslash.** A shell joins a line that ends in
+an odd number of backslashes with the next line. The Pattern rules search those lines joined, as
+well as each line alone, and report a match at the first line of the group (issue #366). The YARA
+and Semgrep rules, and the LLM stage, still read the lines as they are written. In Markdown a
+trailing backslash is also a hard line break, so two lines of prose joined this way can match a
+Pattern rule that neither line matches alone. A line split without a backslash is still read one
+line at a time. Pinned by
+[`tests/unit/engines/test_pattern_line_continuation.py`](../tests/unit/engines/test_pattern_line_continuation.py).
+
+**Look-alike letters are checked in a short list of command words only.** `bawbel-lookalike-command`
+reports a word that mixes ASCII letters with Cyrillic or Greek letters that look like ASCII ones,
+when replacing those letters gives one of `curl`, `wget`, `bash`, `sh`, `zsh`, `dash`, `sudo`,
+`eval`, `python`, `python3`, `perl`, `ruby` or `node`. Not reported: any other word, a command word
+written fully in look-alike letters (no ASCII letter in it), letters of other scripts, look-alikes
+in host names, and letters that are not in the rule's table. The other rules read the text as it
+is, so `curl` with a Cyrillic first letter piped into `bash` gives this finding and no
+`bawbel-shell-pipe` finding. A line that holds only the command word gives a match shorter than 6
+characters, which loses 0.2 confidence in `scanner/core/fp_pipeline.py`, so such a line can be
+dropped outside a skill-named file. Pinned by
+[`tests/unit/engines/test_pattern_lookalike_command.py`](../tests/unit/engines/test_pattern_lookalike_command.py).
+
 **Some Semgrep rules do not fire.** Semgrep reads several `pattern-regex` entries under `patterns:`
 as "all of them must match". Rules written that way did not fire on any text that was tried,
 including text built to match each of their regular expressions. All the Semgrep rules of the
