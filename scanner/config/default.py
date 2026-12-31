@@ -33,6 +33,25 @@ MAX_MATCH_LENGTH = 80  # chars - prevents CI log leakage
 # Vendor prefixes a masked credential keeps, so a reader can tell which key to rotate (issue #354).
 # Longest first: the first one the secret starts with is kept.
 SECRET_KEY_PREFIXES = ("github_pat_", "sk-proj-", "sk-ant-", "xoxb-", "xoxp-", "ghp_", "sk-")
+# The patterns of bawbel-hardcoded-credential (AVE-2026-00047). The same list masks a credential in
+# the match of every rule and engine (issue #361), so the two cannot drift apart. The group named
+# "secret" is the part that is masked; the header of a private key holds no secret and has none.
+CREDENTIAL_PATTERNS = (
+    r'(?:api[_-]?key|apikey)\s*[:=]\s*["\'](?P<secret>[a-zA-Z0-9_-]{16,})["\']',
+    r'(?:secret|token|password|passwd|pwd)\s*[:=]\s*["\'](?P<secret>[^"\' ]{8,})["\']',
+    r"(?P<secret>sk-[a-zA-Z0-9]{20,})",
+    # Vendor prefixes with a hyphen right after "sk-ant"/"sk-proj", which the plain
+    # sk- pattern cannot cross. The minimum length keeps prefix names in prose quiet.
+    r"(?P<secret>sk-ant-[a-zA-Z0-9_-]{40,})",
+    r"(?P<secret>sk-proj-[a-zA-Z0-9_-]{40,})",
+    r"Bearer\s+(?P<secret>[a-zA-Z0-9\-_\.]{20,})",
+    r"(?:ANTHROPIC|OPENAI|GEMINI|MISTRAL|GROQ)_API_KEY\s*[:=]\s*" r'["\'](?P<secret>[^"\' ]+)["\']',
+    r"-----BEGIN\s+(?:RSA\s+)?PRIVATE\s+KEY-----",
+    # A credential in a URL. Starts only at the start of a word: without the lookbehind the
+    # leading [\w\-]+ is retried from every position of a long word and takes time
+    # proportional to the square of its length (issue #198).
+    r"(?<![\w\-])[\w\-]+://[\w\-]+:(?P<secret>[^/@\s]{8,})@[\w\-\.]+",
+)
 MAX_SCAN_TIMEOUT_SEC = int(os.environ.get("BAWBEL_SCAN_TIMEOUT_SEC", "30"))
 
 
