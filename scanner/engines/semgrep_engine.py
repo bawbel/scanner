@@ -23,6 +23,7 @@ from scanner.utils import (
     Timer,
     ave_record_url,
     get_logger,
+    mask_credentials,
     parse_cvss,
     parse_json_safe,
     run_subprocess,
@@ -72,7 +73,7 @@ def _match_from_file(file_path: str, line_no: int) -> str:
     try:
         lines = Path(file_path).read_text(encoding="utf-8", errors="ignore").splitlines()
         if 1 <= line_no <= len(lines):
-            return truncate_match(lines[line_no - 1].strip(), MAX_MATCH_LENGTH)
+            return truncate_match(mask_credentials(lines[line_no - 1].strip()), MAX_MATCH_LENGTH)
     except OSError:
         pass
     return ""

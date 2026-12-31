@@ -26,6 +26,7 @@ from scanner.utils import (
     Timer,
     ave_record_url,
     get_logger,
+    mask_credentials,
     parse_cvss,
     parse_severity,
     truncate_match,
@@ -240,7 +241,7 @@ def run_yara_scan(
             try:
                 first_string = match.strings[0]
                 raw = getattr(first_string, "instances", [])
-                match_text = str(raw[0])[:MAX_MATCH_LENGTH] if raw else None
+                match_text = mask_credentials(str(raw[0]))[:MAX_MATCH_LENGTH] if raw else None
             except Exception:  # nosec B110
                 match_text = None
 
