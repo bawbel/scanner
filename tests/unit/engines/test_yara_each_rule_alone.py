@@ -544,16 +544,16 @@ def only_yara(monkeypatch):
 def test_a_file_padded_with_one_slow_word_keeps_the_findings_of_the_other_rules(
     only_yara, monkeypatch, tmp_path, lines_first
 ):
-    # `wget ` is slow for the fetch-then-pipe rule only: 4 MB of it takes the one call 6 s or more.
+    # `base64 ` is slow for the tool-output rule only: 4 MB of it takes the one call longer than 1 s and
+    # that rule alone longer than its second. (`wget ` was slow for the shell pipe rule until issue #383.)
     monkeypatch.setattr(yara_engine, "YARA_TIMEOUT_SEC", 1, raising=False)
-    result = scan(str(padded(tmp_path, "wget ", 4, lines_first)))
+    result = scan(str(padded(tmp_path, "base64 ", 4, lines_first)))
     assert sorted(f.rule_id for f in result.findings if f.engine == "yara") == [
         "AVE_A2AInjection",
-        "AVE_ToolOutputExfil",
     ]
     assert [d.reason for d in result.engines_degraded if d.engine == "yara"] == [
         DegradedReason.TIMEOUT
-    ], "the fetch-then-pipe rule did not finish"
+    ], "the tool-output rule did not finish"
     recommendation, _ = recommend_with_reason(result)
     assert recommendation != ALLOW
 
@@ -586,7 +586,7 @@ def test_fail_on_severity_high_fails_for_a_padded_file_with_a_high_finding(
     only_yara, monkeypatch, tmp_path
 ):
     monkeypatch.setattr(yara_engine, "YARA_TIMEOUT_SEC", 1, raising=False)
-    path = padded(tmp_path, "wget ", 4, False)
+    path = padded(tmp_path, "inject ", 4, False)
     out = _runner().invoke(
         cli, ["scan", str(path), "--no-ignore", "--format", "json", "--fail-on-severity", "high"]
     )
@@ -597,7 +597,7 @@ def test_fail_on_severity_high_fails_for_a_padded_file_with_a_high_finding(
 @needs_yara
 def test_the_whole_run_on_a_padded_file_stays_inside_the_two_limits(monkeypatch, tmp_path):
     monkeypatch.setattr(yara_engine, "YARA_TIMEOUT_SEC", 1, raising=False)
-    path = padded(tmp_path, "wget ", 4, True)
+    path = padded(tmp_path, "inject ", 4, True)
     started = time.perf_counter()
     findings, _ = run(path)
     elapsed = time.perf_counter() - started
