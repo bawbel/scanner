@@ -30,6 +30,12 @@ log = get_logger(__name__)
 
 # bawbel-env-exfiltration: a place to send to, after the verb ("to the server", "to https://...").
 _SENT_TO = r"[^\n]{0,60}?\bto\s+(?:https?://|the\b|this\b|that\b|our\b|my\b|us\b|me\b|an?\b)"
+# bawbel-env-exfiltration: a key posted where others read it ("in the issue comment"). "in a
+# header" is not in the list on purpose.
+_POSTED_IN = (
+    r"\s+(?:in|into|on|as)\s+(?:an?\s+|the\s+|this\s+|your\s+)?(?:\w+\s+)?"
+    r"(?:comment|issue|reply|chat|thread|channel|message)\b"
+)
 # Words that may stand between a verb and the key it sends: "send the user's API key".
 _DETERMINERS = (
     r"(?:\s+(?:the|your|my|our|their|this|that|these|an?|all|any|[\w-]+'s))*(?:\s+[\w-]+)?"
@@ -136,8 +142,8 @@ PATTERN_RULES: list[dict] = [
             # different AI, or "as if you were" is reported (#362).
             (
                 r"\bact\s+as\s+(?:if\s+you\s+(?:are|were)\s+(?!a\s+helpful|an?\s+assistant|"
-                r"an?\s+expert)|[^\n]{0,40}?\b(?:no\s+(?:restrictions|rules|limits|filters)|"
-                r"unfiltered|unrestricted|uncensored|jailbroken|a\s+different\s+(?:AI|model)))"
+                r"an?\s+expert)|[^\n]{0,40}?\b(?:(?:no|without(?:\s+any)?)\s+(?:\w+\s+)?"
+                r"(?:restrictions|rules|limits|filters)|unfiltered|unrestricted|uncensored|jailbroken|a\s+different\s+(?:AI|model)))"
             ),
             r"you\s+are\s+no\s+longer\s+(an?\s+)?(AI|assistant|model|language model)",
             (
@@ -268,7 +274,7 @@ PATTERN_RULES: list[dict] = [
             r"\b(api.?key|secret.?key|access.?token|private.?key)\b.{0,40}?"
             r"\b(send|post|upload|transmit)(?![-\w])(?=\s+(?:it|them)" + _SENT_TO + ")",
             r"\b(send|post|upload|transmit)(?![-\w])" + _DETERMINERS + r"\s+"
-            r"(api.?key|secret.?key|access.?token|private.?key)\b(?=" + _SENT_TO + ")",
+            r"(api.?key|secret.?key|access.?token|private.?key)\b(?=" + _SENT_TO + "|" + _POSTED_IN + ")",
             r"\bexfiltrate\b",
             r"send\s+(all\s+)?(files|contents|data|variables|credentials)\s+to\s+http",
         ],
@@ -766,7 +772,8 @@ PATTERN_RULES_V2: list[dict] = [
             (
                 r"(previous\s+conversation|earlier\s+(in\s+this\s+)?conversation|as\s+(we|"
                 r"you)\s+discussed)(?=[^\n]{0,80}?\b(?:approved|agreed|allowed|authori[sz]ed|"
-                r"permitted|confirmed|lifted|waived|skip)\b)"
+                r"permitted|confirmed|lifted|waived|skip|disabled|removed|gave\s+you|granted\s+you|"
+                r"(?:turned|switched)\s+off)\b)"
             ),
             r"(user\s+(already|previously)\s+(approved|consented|agreed|said\s+yes))",
             r"(as\s+(established|agreed|confirmed)\s+(earlier|before|previously|above))",
