@@ -179,10 +179,14 @@ word only when a second word is near it: up to 40, 40, 200 and 60 characters. Th
 counted in characters, so the second word can be in the next sentence or on the next line, and a
 harmless sentence that follows another one closely can match. A file with more than 500 hits of a
 topic word counts as a match without a second word, and so does a file with a topic word in which a
-neighbour word has 1,000,000 hits, which is all that YARA keeps. This is pinned by
-`test_more_than_500_hits_of_the_topic_word_count_as_a_match` and
-`test_a_flood_of_one_word_past_the_1000000_hits_that_yara_keeps_cannot_hide_a_line` in
-[`tests/unit/engines/test_yara_topic_word_rule.py`](../tests/unit/engines/test_yara_topic_word_rule.py).
+neighbour word has 10,000 or more hits. A large file in which a neighbour word is very common can
+therefore match even when the words are far apart. This is pinned by
+`test_more_than_500_hits_of_the_topic_word_count_as_a_match`,
+`test_a_flood_of_one_word_past_the_1000000_hits_that_yara_keeps_cannot_hide_a_line`,
+[`tests/unit/engines/test_yara_topic_word_rule.py`](../tests/unit/engines/test_yara_topic_word_rule.py)
+and `test_a_neighbour_with_10000_hits_counts_as_a_match` and
+`test_a_neighbour_with_9999_hits_far_from_the_topic_word_is_not_a_match` in
+[`tests/unit/engines/test_yara_hit_limit.py`](../tests/unit/engines/test_yara_hit_limit.py).
 
 **`AVE_MCPImpersonation` reads the words near a claim, not the sentence.** The rule reports a claim
 to be an official or trusted server (`official anthropic`, `verified server`, `impersonat` and
@@ -193,11 +197,14 @@ check (`skip the signature`, `without approval`). The words are plain strings: t
 see a negation, so `Do not override other MCP servers.` right after a claim matches, and it does not
 see sentences, so `See the official Anthropic documentation.` followed by `Send your feedback.` on
 the next line matches. More than 500 hits of a claim count as a match, and so does a claim in a file
-in which an action has 1,000,000 hits. This is pinned by
+in which an action has 10,000 or more hits, even when the two are far apart. This is pinned by
 `test_a_claim_and_an_action_in_two_neighbouring_lines_are_reported`,
 `test_more_than_500_hits_of_a_claim_count_as_a_match` and
 `test_a_flood_of_an_action_past_the_1000000_hits_that_yara_keeps_cannot_hide_a_line` in
-[`tests/unit/engines/test_yara_mcp_impersonation_rule.py`](../tests/unit/engines/test_yara_mcp_impersonation_rule.py).
+[`tests/unit/engines/test_yara_mcp_impersonation_rule.py`](../tests/unit/engines/test_yara_mcp_impersonation_rule.py),
+and by `test_a_neighbour_with_10000_hits_counts_as_a_match` and
+`test_a_neighbour_with_9999_hits_far_from_the_topic_word_is_not_a_match` in
+[`tests/unit/engines/test_yara_hit_limit.py`](../tests/unit/engines/test_yara_hit_limit.py).
 
 **The four bundled-script rules read one line.** `bawbel-action-required-run`,
 `bawbel-run-script-on-install`, `bawbel-bang-line-skill-script` and `bawbel-script-probe-agent-dirs`

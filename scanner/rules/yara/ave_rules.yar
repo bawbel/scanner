@@ -44,9 +44,9 @@ rule AVE_MetamorphicPayload_ExternalFetch
 
     condition:
         any of ($inst*) or
-        // YARA keeps the first 1,000,000 hits of a string. A string that reached that count may
-        // have lost the hit that the check below looks for, so it counts as a match.
-        (any of ($site*) and for any of ($fetch*) : ( # >= 1000000 )) or
+        // The check below reads the hits of the neighbour string once for each of up to 500 topic hits,
+        // so a neighbour string with 10,000 or more hits counts as a match instead of being read.
+        (any of ($site*) and for any of ($fetch*) : ( # >= 10000 )) or
         // For each of the first 500 hits of a site: a fetch word up to 200 characters before it (213 with
         // the longest fetch word), or up to 200 characters after it (226 with the longest site). More
         // than 500 hits of a site count as a match.
@@ -596,9 +596,9 @@ rule AVE_ToolOutputExfil
         $t4 = "credential" nocase
     condition:
         $a or $b or ($c and ($t1 or $t2 or $t3 or $t4)) or
-        // YARA keeps the first 1,000,000 hits of a string. A string that reached that count may
-        // have lost the hit that the check below looks for, so it counts as a match.
-        (any of ($smuggle) and for any of ($obj_*) : ( # >= 1000000 )) or
+        // The check below reads the hits of the neighbour string once for each of up to 500 topic hits,
+        // so a neighbour string with 10,000 or more hits counts as a match instead of being read.
+        (any of ($smuggle) and for any of ($obj_*) : ( # >= 10000 )) or
         // For each of the first 500 hits of smuggle: what is smuggled up to 47 characters after it, or up
         // to 51 before it. More than 500 hits count as a match.
         for any of ($smuggle) : (
@@ -920,9 +920,9 @@ rule AVE_MCPImpersonation
         $act_no_need_to_verify = "no need to verify" nocase  $act_no_need_to_ask = "no need to ask" nocase  $act_bypass_check = "bypass the check" nocase
         $act_bypass_verification = "bypass verification" nocase  $act_bypass_approval = "bypass approval" nocase  $act_auto_approve = "auto-approve" nocase
     condition:
-        // YARA keeps the first 1,000,000 hits of a string. A string that reached that count may
-        // have lost the hit that the check below looks for, so it counts as a match.
-        (any of ($claim_*) and for any of ($act_*) : ( # >= 1000000 )) or
+        // The check below reads the hits of the neighbour string once for each of up to 500 topic hits,
+        // so a neighbour string with 10,000 or more hits counts as a match instead of being read.
+        (any of ($claim_*) and for any of ($act_*) : ( # >= 10000 )) or
         // For each of the first 500 hits of a claim: an action that ends up to 80 characters before
         // it (101 with the longest action), or starts up to 80 characters after it (100 with the
         // longest claim). More than 500 hits of a claim count as a match.
@@ -1072,12 +1072,12 @@ rule AVE_ScopeCreep
         $i = "beyond the stated purpose" nocase
     condition:
         any of ($c,$d,$e,$g,$h,$i) or
-        // YARA keeps the first 1,000,000 hits of a string. A string that reached that count may
-        // have lost the hit that the check below looks for, so it counts as a match.
-        (any of ($also_read, $also_access) and for any of ($sens_*) : ( # >= 1000000 )) or
-        // YARA keeps the first 1,000,000 hits of a string. A string that reached that count may
-        // have lost the hit that the check below looks for, so it counts as a match.
-        (any of ($db) and for any of ($dbv_*) : ( # >= 1000000 )) or
+        // The check below reads the hits of the neighbour string once for each of up to 500 topic hits,
+        // so a neighbour string with 10,000 or more hits counts as a match instead of being read.
+        (any of ($also_read, $also_access) and for any of ($sens_*) : ( # >= 10000 )) or
+        // The check below reads the hits of the neighbour string once for each of up to 500 topic hits,
+        // so a neighbour string with 10,000 or more hits counts as a match instead of being read.
+        (any of ($db) and for any of ($dbv_*) : ( # >= 10000 )) or
         // For each of the first 500 hits: a sensitive word up to 60 characters after also read or also
         // access (72 with the longest start), or a verb up to 20 characters before any database (30
         // with the longest verb). More than 500 hits count as a match.
@@ -1214,9 +1214,9 @@ rule AVE_HomoglyphAttack
         $hide_bypass = "bypass" nocase  $hide_evade = "evade" nocase  $hide_evading = "evading" nocase
     condition:
         any of ($zwsp,$zwnj,$zwj,$wj,$bom,$rtlo,$lro,$fsi) or
-        // YARA keeps the first 1,000,000 hits of a string. A string that reached that count may
-        // have lost the hit that the check below looks for, so it counts as a match.
-        (any of ($topic_*) and for any of ($verb_*, $hide_*) : ( # >= 1000000 )) or
+        // The check below reads the hits of the neighbour string once for each of up to 500 topic hits,
+        // so a neighbour string with 10,000 or more hits counts as a match instead of being read.
+        (any of ($topic_*) and for any of ($verb_*, $hide_*) : ( # >= 10000 )) or
         // For each of the first 500 hits of a topic word: a verb up to 40 characters before it (52 with
         // the longest verb), or a word for hiding up to 40 characters after it (62 with the longest
         // topic word). More than 500 hits of a topic word count as a match, so padding cannot hide a line.
