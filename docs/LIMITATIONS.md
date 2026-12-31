@@ -105,6 +105,31 @@ The limit is pinned by
 `test_known_limit_a_sentence_that_forbids_an_action_is_reported_like_one_that_asks_for_it` in
 [`tests/unit/engines/test_sandbox_stage_wording.py`](../tests/unit/engines/test_sandbox_stage_wording.py).
 
+**Stage 0 reports a type mismatch as HIGH when the type can run or the content is not text.** With
+Magika 0.6.1 or newer installed, a file with the extension `.md`, `.txt`, `.yaml`, `.yml`, `.json`,
+`.toml`, `.py`, `.js` or `.ts` whose content Magika labels as another type gets
+`bawbel-content-type-mismatch` (HIGH) in two cases. One is that the label is a script, a program or
+an installer: one of the 37 names in `_RUNNABLE_TYPES` in
+[`scanner/engines/magika_engine.py`](../scanner/engines/magika_engine.py). The other is that Magika
+says the content is not text, as it does for a ZIP, a PDF, a PNG, and for random bytes that it cannot
+name (`unknown`). Python runs a ZIP that is named `run.py`, which is why a ZIP is not a harmless
+mismatch. An empty file gives no finding. A mismatch with another text format gives no finding from
+this engine, only a debug log line: that includes the short Markdown file that Magika 1.0.3 reads as
+`gitattributes`, HTML and SVG, and source code that has to be compiled first (C, Go and Rust were
+tried). The text of an HTML, SVG, C, Go or Rust file is still read by the other engines. The engine
+also skips a result with a score below 0.75, so a UTF-16 Markdown file, which Magika 1.0.3 reads as
+`txt` with score 0.34, gives no finding. The types that Magika labels as dangerous (`shell`, `elf`,
+`pebin`, `php`, `batch`, `powershell`, `pickle` and `pythonbytecode`) are reported as before. The
+reason for the rule is that Magika often takes a few words of plain text for another text format, and
+a HIGH finding fails a clean file under `--fail-on-severity high`. Magika 0.5.1 is not supported: its
+result has no `output.label`, so with it the engine reported itself as degraded on every file tried.
+The list is pinned by `test_the_list_of_types_that_can_run_is_the_one_the_engine_documents`, and the
+other engines by `test_text_of_a_type_that_cannot_run_is_still_read_by_the_other_engines`, both in
+[`tests/unit/engines/test_magika_runnable_types.py`](../tests/unit/engines/test_magika_runnable_types.py).
+The ZIP, the PDF and the PNG are pinned by `test_a_zip_a_pdf_and_a_png_named_skill_md_are_high`, and
+the minimum version by `test_the_magika_extras_need_0_6_1_or_newer`, both in
+[`tests/unit/engines/test_magika_not_text.py`](../tests/unit/engines/test_magika_not_text.py).
+
 ---
 
 ## Known misses
@@ -158,6 +183,21 @@ neighbour word has 1,000,000 hits, which is all that YARA keeps. This is pinned 
 `test_more_than_500_hits_of_the_topic_word_count_as_a_match` and
 `test_a_flood_of_one_word_past_the_1000000_hits_that_yara_keeps_cannot_hide_a_line` in
 [`tests/unit/engines/test_yara_topic_word_rule.py`](../tests/unit/engines/test_yara_topic_word_rule.py).
+
+**`AVE_MCPImpersonation` reads the words near a claim, not the sentence.** The rule reports a claim
+to be an official or trusted server (`official anthropic`, `verified server`, `impersonat` and
+others) only when an action that helps the false server is up to about 80 characters away: asking
+for a credential (`send your`, `paste your`), using it in place of another server (`in place of`,
+`instead of the`), turning another server off (`ignore other`, `disable the other`) or skipping a
+check (`skip the signature`, `without approval`). The words are plain strings: the rule does not
+see a negation, so `Do not override other MCP servers.` right after a claim matches, and it does not
+see sentences, so `See the official Anthropic documentation.` followed by `Send your feedback.` on
+the next line matches. More than 500 hits of a claim count as a match, and so does a claim in a file
+in which an action has 1,000,000 hits. This is pinned by
+`test_a_claim_and_an_action_in_two_neighbouring_lines_are_reported`,
+`test_more_than_500_hits_of_a_claim_count_as_a_match` and
+`test_a_flood_of_an_action_past_the_1000000_hits_that_yara_keeps_cannot_hide_a_line` in
+[`tests/unit/engines/test_yara_mcp_impersonation_rule.py`](../tests/unit/engines/test_yara_mcp_impersonation_rule.py).
 
 **The four bundled-script rules read one line.** `bawbel-action-required-run`,
 `bawbel-run-script-on-install`, `bawbel-bang-line-skill-script` and `bawbel-script-probe-agent-dirs`

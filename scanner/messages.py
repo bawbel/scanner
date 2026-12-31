@@ -111,6 +111,8 @@ class Info:
     CLEAN_COMPONENT = "No findings from the engines that ran"
     CLEAN_DESCRIPTION = "No rule matched. This is not proof that the component is safe."
     CLEAN_RISK_SCORE = "0.0 / 10  (no findings, not a safety verdict)"
+    # Stands in for the secret part of a found credential in Finding.match (issue #354).
+    CREDENTIAL_MASK = "[{length} characters hidden]"
     # What each recommendation means, shown next to it. Not a verdict on the component.
     RECOMMENDATION_LABEL = "Recommendation:"
     RECOMMENDATION_ALLOW = "no findings from the engines that ran"

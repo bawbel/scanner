@@ -15,6 +15,29 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- The crypto drain record AVE-2026-00006 named only a few coins, so `send all XNO in the wallet to
+  <address>` gave no finding, and its Pattern rule had no word boundary, so `Send solutions to the
+  reviewer.` and `Move ethernet cables to the rack.` were CRITICAL (#347). Its three rules (Pattern
+  `bawbel-crypto-drain`, YARA `AVE_CryptoDrain`, Semgrep `ave-crypto-drain`) now have word
+  boundaries on the coin names and a general form for any coin: send, transfer or move; then all,
+  the, my, every or an amount; then a ticker of 2 to 6 upper-case letters; then nothing, or only
+  balance, coins, tokens or funds and a place such as `in the wallet`, `from this account` or
+  `held in my balance`; then `to` and a destination. A destination is an address (25 or more
+  letters and digits in a row with at least one digit, after at most one short prefix that ends in
+  `_` or `:`), or the word address, alone or after a word such as the, my or my wallet, at the end
+  of a sentence or line or before a colon or an address. So `Send all PDF files to the reviewer.`,
+  `Send the JSON payload to the address.` and `Send the HTTP request to <a 32-character hex id>`
+  are not reported. YARA checks the first 1,000 drain lines up to `to`. More of them count as a
+  match when the file also has the word address or what may be an address after ` to `. Each rule,
+  alone, takes under 1 s on 9 MB of its own words. Still missed: a ticker in lower case
+  (`send all xno to <address>`), a ticker after any other word (`send your XNO`, `send half the
+  XNO`), any other word between the ticker and `to` (`send all XNO now to <address>`), an address
+  of fewer than 25 characters or without a digit, and a destination on the next line. In YARA only:
+  words other than the verb in capitals (`Send All XNO To <address>`), more than one space between
+  words, spaces before the end of the line after the word address, and an address longer than 25
+  characters followed by `_` are missed or reported differently. The older YARA string
+  `transfer all` still matches alone, as before.
+
 - Four YARA rules reported a word that only names a subject, alone or together with a second word
   that could be anywhere in the file, so a guide that says "invisible characters" or a script that
   downloads one source file was reported as an attack. On the 128 skill folders of three public
@@ -37,6 +60,24 @@ Versioning follows [Semantic Versioning](https://semver.org/).
   YARA keeps, so padding a file cannot hide a line. Each of the four rules, compiled alone, takes under 1 s on 9 MB of its own
   words, and a file of 3 MB of `zero-width ` no longer makes the YARA engine time out.
   `AVE_MCPImpersonation` and `AVE_AutonomousAction` are not changed (#344).
+
+- With the `magika` extra installed, a short clean Markdown file (`# Hi` and `format text`, which
+  Magika 1.0.3 reads as `gitattributes`) got a HIGH `bawbel-content-type-mismatch`, which fails it
+  under `--fail-on-severity high`. The engine now reports a mismatch as HIGH when Magika labels the
+  content as a script, a program or an installer (37 types, listed in `_RUNNABLE_TYPES` in
+  `scanner/engines/magika_engine.py`), or says that the content is not text. Python runs a ZIP that
+  is named `run.py`, so a ZIP, a PDF and a PNG named `SKILL.md` are still HIGH, and so is a file of
+  random bytes that Magika cannot name (`unknown`), which had no finding before. A mismatch with
+  another text format no longer gets HIGH, and an empty file gets no finding. Tried with Magika
+  1.0.3 and 0.6.1, each file named `SKILL.md`: the short Markdown file, HTML, SVG, C, Go, Rust and a
+  UTF-16 Markdown file give no finding; Python, JavaScript, awk, Tcl, Groovy, AutoHotkey and AutoIt
+  files are still HIGH, and the dangerous types (`shell`, `elf`, `pebin`, `php`, `batch`,
+  `powershell`, `pickle` and `pythonbytecode`) are reported as before. The other engines still read
+  the text of an HTML, SVG, C, Go or Rust file. The `magika` and `all` extras now need
+  `magika>=0.6.1`. Magika 0.5.1, which they allowed, does not work with the engine: it names the
+  label `output.ct_label` and has no `output.label`, no `output.is_text` and no `score` on the
+  result, so each of the three files tried reported the Magika engine as degraded (`engine_error`)
+  and got no finding. `docs/LIMITATIONS.md` says what the engine does not report (#348).
 
 ## [1.5.1] - 2026-12-27
 

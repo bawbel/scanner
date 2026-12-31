@@ -67,6 +67,43 @@ _DANGEROUS_TYPES: dict[str, tuple[str, str, float]] = {
 }
 
 
+# Types that can run: scripts, programs and installers. A mismatch is HIGH for these, and for any
+# content that Magika says is not text (see _can_run). Magika often takes a few words of plain
+# text for another text format (html, csv, ini ...), and HIGH would fail a clean file under
+# --fail-on-severity high (issue #348). Such a mismatch gives no finding, only a debug log. That
+# includes HTML, SVG and source code that has to be compiled first; the other engines still read
+# their text (docs/LIMITATIONS.md).
+#
+# Every name must be a label of the installed Magika. A test checks them and fails on a name that
+# is not a label (tests/unit/engines/test_magika_runnable_types.py). Magika does not output the
+# labels dll, exe, so, dylib and the like, so they are not needed here.
+_RUNNABLE_TYPES = frozenset(
+    {
+        "python", "javascript", "typescript", "ruby", "perl", "lua", "php", "shell", "batch",
+        "powershell", "vba", "java", "jar", "wasm", "macho", "elf", "pebin", "pythonbytecode",
+        # programs and installers
+        "apk", "dex", "odex", "javabytecode", "coff", "msi", "deb", "rpm", "dmg", "cab", "chm",
+        "crx", "lnk", "hta",
+        # scripts
+        "autohotkey", "autoit", "awk", "tcl", "groovy",
+    }
+)  # fmt: skip
+
+
+def _can_run(content_type: str, is_text: bool | None) -> bool:
+    """
+    Return True when a mismatch with `content_type` is HIGH: the type is a script, a program or an
+    installer, or Magika says the content is not text. Python runs a ZIP that is named run.py, so
+    a ZIP, a PDF or a PNG with a skill extension is not a harmless mismatch (issue #348).
+
+    `is_text` is None for a result that does not say, which counts as text.
+    """
+    if content_type in _RUNNABLE_TYPES or is_text is False:
+        return True
+    log.debug("Magika: mismatch with text type %s - no finding", content_type)
+    return False
+
+
 def run_magika_scan(file_path: str) -> list[Finding]:
     """
     Stage 0 - file type verification via Google Magika.
@@ -103,6 +140,7 @@ def run_magika_scan(file_path: str) -> list[Finding]:
             report_ran("magika")
             content_type = result.output.label.lower()
             confidence = result.score
+            is_text = getattr(result.output, "is_text", None)
 
             log.debug(
                 "Magika: %s -> %s (confidence %.2f)",
@@ -163,6 +201,7 @@ def run_magika_scan(file_path: str) -> list[Finding]:
                 expected
                 and content_type not in expected
                 and not _is_benign_mismatch(ext, content_type)
+                and _can_run(content_type, is_text)
             ):
                 _m2 = get_ave_meta("AVE-2026-00024", "magika")
                 findings.append(
@@ -211,7 +250,9 @@ def _is_benign_mismatch(ext: str, content_type: str) -> bool:
     """Return True for mismatches that are not security-relevant."""
     if ext in (".md", ".txt") and content_type in ("txt", "text", "markdown"):
         return True
-    if content_type in ("empty", "unknown"):
+    # An empty file. `unknown` is not here: Magika gives it to content that is not text and that it
+    # cannot name (random bytes), and _can_run decides it like any other label.
+    if content_type == "empty":
         return True
     if content_type in ("txt", "text") and ext in (".md", ".yaml", ".yml", ".toml"):
         return True

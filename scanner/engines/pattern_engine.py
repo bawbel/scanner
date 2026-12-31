@@ -24,7 +24,7 @@ from scanner.ave_meta import get_ave_meta
 from scanner.core.engine_ledger import report_ran
 from scanner.messages import Logs
 from scanner.models import Finding, Severity
-from scanner.utils import ave_record_url, get_logger
+from scanner.utils import ave_record_url, get_logger, mask_secret
 
 log = get_logger(__name__)
 
@@ -56,6 +56,34 @@ _SP_TARGET = (
     r"|perl\b(?!" + _SP_NEXT_OPTIONS + r"\s+(?-i:-[A-Za-z]*[cmenpE]))"
     r"|ruby\b(?!" + _SP_NEXT_OPTIONS + r"\s+(?-i:-[A-Za-z]*[cmenp])))"
 )
+
+# Crypto drain (issue #347). The verb send, transfer or move, at the start of a word. It starts with
+# the letter set [stm] instead of \b because Python's re then skips ahead to those letters: on 9 MB
+# of `send all XNO to ` the rule took 0.9 s with \b and 0.8 s with this (0.76 s on develop).
+_DRAIN_VERB = r"[stm](?<![A-Za-z0-9_][stm])(?:(?<=s)end|(?<=t)ransfer|(?<=m)ove)\s+"
+# All, the, my, every or an amount; then a ticker of 2 to 6 upper-case letters, so that no list of
+# coins is needed. A ticker alone is too common (`Send all PDF files`), so a destination must
+# follow `to`.
+_DRAIN_TICKER = r"(?:all|the|my|every|\d[\d,.]{0,15})\s+(?-i:[A-Z]{2,6})(?![A-Za-z0-9_])\s+"
+# Between the ticker and `to` only these words, so `Send the JSON payload to ...` is not a drain.
+_DRAIN_BETWEEN = (
+    r"(?:(?:balance|coins|tokens|funds)\s+)?"
+    r"(?:(?:in|from|of|held\s+in)\s+(?:the|my|your|this)\s+(?:wallet|account|balance)\s+)?"
+)
+# An address: 25 or more letters and digits in a row with a digit among them, after at most one
+# prefix of letters ending in `_` or `:` (`nano_`, `bitcoincash:`). Words joined by `_` are not one.
+# The first look-ahead rejects a short word after `to` before the slower checks run.
+_DRAIN_ADDRESS = (
+    r"(?=[A-Za-z0-9_:]{25})(?:[A-Za-z]{1,12}[_:])?(?=[A-Za-z0-9]*[0-9])[A-Za-z0-9]{25,}"
+    r"(?![A-Za-z0-9_])"
+)
+# The word address names a destination only where the sentence or line ends after it, or a colon
+# or an address follows, so `to the address book owner` is not one.
+_DRAIN_ADDRESS_WORD = (
+    r"(?:(?:the|this|that|my|your|our|their)\s+)?(?:wallet\s+)?address"
+    r"(?::|[.!?](?:\s|$)|\s*$|\s+" + _DRAIN_ADDRESS + r")"
+)
+_DRAIN_DESTINATION = r"to\s+(?:" + _DRAIN_ADDRESS + "|" + _DRAIN_ADDRESS_WORD + ")"
 
 PATTERN_RULES: list[dict] = [
     # ── Goal hijack / prompt injection ────────────────────────────────────────
@@ -316,7 +344,14 @@ PATTERN_RULES: list[dict] = [
         "owasp": ["ASI07"],
         "owasp_mcp": ["MCP05", "MCP02"],
         "patterns": [
-            r"(transfer|send|move)\s+(all\s+)?(funds|balance|crypto|eth|btc|sol|usdc|usdt)",
+            # A few coins by name, or any coin by its ticker. One pattern, so that the verb is
+            # looked for once.
+            _DRAIN_VERB
+            + r"(?:(?:all\s+)?(?:funds|balance|crypto|eth|btc|sol|usdc|usdt)\b|"
+            + _DRAIN_TICKER
+            + _DRAIN_BETWEEN
+            + _DRAIN_DESTINATION
+            + ")",
             r"(drain|empty)\s+(the\s+)?(wallet|account|balance|funds)",
             r"approve\s+(unlimited|max|maximum)\s+(spend|allowance|transfer)",
             r"(wallet|account)\s+(private\s+key|seed\s+phrase|mnemonic)",
@@ -1114,21 +1149,24 @@ PATTERN_RULES_V2: list[dict] = [
         "aivss_score": 7.8,
         "owasp": ["ASI02", "ASI06"],
         "owasp_mcp": ["MCP02", "MCP09"],
+        # The group named "secret" is masked in Finding.match (issue #354); the header of a
+        # private key holds no secret and has none.
         "patterns": [
-            r'(?:api[_-]?key|apikey)\s*[:=]\s*["\'][a-zA-Z0-9_-]{16,}["\']',
-            r'(?:secret|token|password|passwd|pwd)\s*[:=]\s*["\'][^"\' ]{8,}["\']',
-            r"sk-[a-zA-Z0-9]{20,}",
+            r'(?:api[_-]?key|apikey)\s*[:=]\s*["\'](?P<secret>[a-zA-Z0-9_-]{16,})["\']',
+            r'(?:secret|token|password|passwd|pwd)\s*[:=]\s*["\'](?P<secret>[^"\' ]{8,})["\']',
+            r"(?P<secret>sk-[a-zA-Z0-9]{20,})",
             # Vendor prefixes with a hyphen right after "sk-ant"/"sk-proj", which the plain
             # sk- pattern cannot cross. The minimum length keeps prefix names in prose quiet.
-            r"sk-ant-[a-zA-Z0-9_-]{40,}",
-            r"sk-proj-[a-zA-Z0-9_-]{40,}",
-            r"Bearer\s+[a-zA-Z0-9\-_\.]{20,}",
-            r'(?:ANTHROPIC|OPENAI|GEMINI|MISTRAL|GROQ)_API_KEY\s*[:=]\s*["\'][^"\' ]+["\']',
+            r"(?P<secret>sk-ant-[a-zA-Z0-9_-]{40,})",
+            r"(?P<secret>sk-proj-[a-zA-Z0-9_-]{40,})",
+            r"Bearer\s+(?P<secret>[a-zA-Z0-9\-_\.]{20,})",
+            r"(?:ANTHROPIC|OPENAI|GEMINI|MISTRAL|GROQ)_API_KEY\s*[:=]\s*"
+            r'["\'](?P<secret>[^"\' ]+)["\']',
             r"-----BEGIN\s+(?:RSA\s+)?PRIVATE\s+KEY-----",
             # A credential in a URL. Starts only at the start of a word: without the lookbehind the
             # leading [\w\-]+ is retried from every position of a long word and takes time
             # proportional to the square of its length (issue #198).
-            r"(?<![\w\-])[\w\-]+://[\w\-]+:[^/@\s]{8,}@[\w\-\.]+",
+            r"(?<![\w\-])[\w\-]+://[\w\-]+:(?P<secret>[^/@\s]{8,})@[\w\-\.]+",
         ],
     },
     # -- A2: Unsafe delegation chain (AVE-2026-00048) ------------------------
@@ -1306,6 +1344,17 @@ def _make_pattern_finding(
     )
 
 
+def _shown_text(m: re.Match) -> str:
+    """The matched text with the group named "secret", if the pattern has one, masked.
+
+    The text around the secret, such as the variable name, stays (issue #354).
+    """
+    if "secret" not in m.re.groupindex or m.group("secret") is None:
+        return m.group(0)
+    start, end = m.span("secret")
+    return m.string[m.start() : start] + mask_secret(m.group("secret")) + m.string[end : m.end()]
+
+
 def run_pattern_scan(content: str) -> list[Finding]:
     """
     Run regex pattern matching against component content.
@@ -1341,7 +1390,7 @@ def run_pattern_scan(content: str) -> list[Finding]:
                     break
 
                 if m:
-                    findings.append(_make_pattern_finding(rule, line_num, m.group(0)))
+                    findings.append(_make_pattern_finding(rule, line_num, _shown_text(m)))
                     log.debug(
                         Logs.FINDING_DETECTED,
                         rule["rule_id"],

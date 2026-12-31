@@ -17,6 +17,7 @@ from scanner.config.default import (
     # Security limits
     MAX_FILE_SIZE_BYTES,
     MAX_MATCH_LENGTH,
+    SECRET_KEY_PREFIXES,
     MAX_SCAN_TIMEOUT_SEC,
     # Component detection
     COMPONENT_EXTENSIONS,
@@ -70,6 +71,7 @@ __all__ = [
     "SEMGREP_RULES",
     "MAX_FILE_SIZE_BYTES",
     "MAX_MATCH_LENGTH",
+    "SECRET_KEY_PREFIXES",
     "MAX_SCAN_TIMEOUT_SEC",
     "COMPONENT_EXTENSIONS",
     "SCANNED_EXTENSIONS",
