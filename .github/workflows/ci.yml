@@ -86,6 +86,11 @@ jobs:
       fail-fast: false
       matrix:
         python-version: ["3.10", "3.11", "3.12"]
+        include:
+          # One job installs Magika, so that the tests that read real files with the real package
+          # run and do not skip (issue #370). The exact version is written here and nowhere else.
+          - python-version: "3.12"
+            magika: "magika==1.0.3"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -95,9 +100,13 @@ jobs:
           cache: pip
 
       - name: Install all deps including semgrep and yara
+        env:
+          # Empty except in the job that has a magika entry in the matrix. It is not quoted, so that
+          # an empty value adds nothing, and pip resolves Magika together with the extras.
+          MAGIKA: ${{ matrix.magika }}
         run: |
           pip install --upgrade pip
-          pip install -e ".[semgrep,yara]"
+          pip install -e ".[semgrep,yara]" $MAGIKA
           pip install pytest pytest-cov
 
       - name: Run full test suite with semgrep engine
@@ -122,6 +131,29 @@ jobs:
             echo "::error::A test was skipped because yara-python is not installed."
             status=1
           fi
+          exit $status
+
+      - name: Fail if the Magika tests were skipped
+        if: matrix.magika != ''
+        run: |
+          # The tests that use the real package skip themselves when Magika cannot be imported, and a
+          # skip is not a pass. In this job Magika is installed, so none may skip for that reason, and
+          # two tests that pass only with the real package must be in the log above.
+          status=0
+          if grep -q "could not import 'magika'" pytest-integration.log; then
+            echo "::error::A test was skipped because Magika is not installed."
+            status=1
+          fi
+          for t in test_a_real_zip_pdf_and_png_are_high test_every_name_is_a_label_of_the_installed_magika; do
+            n=$(grep -c "::$t.* PASSED" pytest-integration.log || true)
+            echo "$t: $n passed"
+            if [ "$n" -eq 0 ]; then
+              echo "::error::No $t test passed. It was skipped or not collected."
+              status=1
+            fi
+          done
+          python -c "import importlib.metadata as m; print('magika', m.version('magika'))"
+          python -m pip check
           exit $status
 
   # ── Docker build ───────────────────────────────────────────────────────────
