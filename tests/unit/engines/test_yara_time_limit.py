@@ -38,6 +38,7 @@ from scanner.core.engine_ledger import engine_ledger
 from scanner.core.recommendation import ALLOW, REVIEW, recommend_with_reason
 from scanner.models import DegradedReason
 from scanner.scanner import scan
+from tests.unit.engines.yara_slow_rule import text_of_size, use_the_slow_rule
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 GOLDEN = REPO_ROOT / "tests" / "fixtures" / "skills" / "malicious" / "malicious_skill.md"
@@ -46,16 +47,21 @@ needs_yara = pytest.mark.skipif(
 )
 
 FRONT = "---\nname: notes\ndescription: Notes for the reader.\n---\n\n"
-# A file the rules are slow on: one word repeated. 9.1 MB of it takes 22.9 s with all rules.
-SLOW_WORD = "curl "
 
 
 def slow_file(folder: Path, megabytes: float, name: str = "SKILL.md") -> Path:
+    """A plain text file of a few megabytes. No shipped rule is slow on it (a test pins that); the rule that is
+    slow on it is the one the `slow_rule` fixture adds (tests/unit/engines/yara_slow_rule.py, issue #385).
+    """
     path = folder / name
-    path.write_text(
-        FRONT + SLOW_WORD * int(megabytes * 1_000_000 / len(SLOW_WORD)) + "\n", encoding="utf-8"
-    )
+    path.write_text(FRONT + text_of_size(megabytes), encoding="utf-8")
     return path
+
+
+@pytest.fixture
+def slow_rule(monkeypatch, tmp_path_factory):
+    """The engine reads the shipped rules and one rule that is slow on any file of a few megabytes."""
+    return use_the_slow_rule(monkeypatch, tmp_path_factory.mktemp("rules"))
 
 
 # ── The setting ────────────────────────────────────────────────────────────────
@@ -185,8 +191,10 @@ def test_another_error_is_still_an_engine_error_and_not_a_timeout(monkeypatch, t
 
 
 @needs_yara
-def test_a_file_that_takes_longer_than_the_limit_stops_at_the_limit(monkeypatch, tmp_path):
-    # 36 MB of one word takes about 90 s with all rules; the limit is 1 s.
+def test_a_file_that_takes_longer_than_the_limit_stops_at_the_limit(
+    slow_rule, monkeypatch, tmp_path
+):
+    # The slow rule needs about 12 s for each megabyte, far more than the limit of 1 s for 36 MB.
     monkeypatch.setattr(yara_engine, "YARA_TIMEOUT_SEC", 1, raising=False)
     path = slow_file(tmp_path, 36)
     started = time.perf_counter()
@@ -213,7 +221,7 @@ def only_yara(monkeypatch):
 
 @needs_yara
 def test_a_scan_of_a_file_that_reaches_the_limit_is_review_and_not_allow(
-    only_yara, monkeypatch, tmp_path
+    slow_rule, only_yara, monkeypatch, tmp_path
 ):
     monkeypatch.setattr(yara_engine, "YARA_TIMEOUT_SEC", 1, raising=False)
     result = scan(str(slow_file(tmp_path, 5)))
@@ -244,7 +252,7 @@ def cli_json(folder, *extra):
 
 @needs_yara
 def test_one_file_that_reaches_the_limit_does_not_stop_the_other_files(
-    only_yara, monkeypatch, tmp_path
+    slow_rule, only_yara, monkeypatch, tmp_path
 ):
     monkeypatch.setattr(yara_engine, "YARA_TIMEOUT_SEC", 1, raising=False)
     (tmp_path / "a-clean.md").write_text(
