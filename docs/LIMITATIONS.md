@@ -235,6 +235,18 @@ Both are pinned by `test_known_gap_the_rule_ignores_case_so_an_E_option_counts_a
 The reason is cost: each YARA string that contains `curl` costs one more pass over every `curl` in the
 file (issue #327).
 
+**The YARA shell-pipe rule has no distance, and YARA stops one match after about a thousand bytes.**
+`AVE_ShellPipeInjection` fires on `curl` or `wget`, and on `base64` with `-d`, `-D` or `--decode`, followed
+on the same line by a pipe into a shell or interpreter, at any distance from the word as long as no new line
+and no other pipe stands between them. Before issue #383 the distance was at most 300 characters after
+`curl` or `wget` and 100 after the flag, so a line that the rule did not report then is reported now. YARA
+does not match one expression for more than about a thousand bytes. Measured with yara-python 4.5.4: a pipe
+1014 characters after `curl`, 1011 after `base64 -d` and 1005 after `base64 --decode` is found, and a pipe
+2000 characters after any of them is not. A line with its pipe farther away than that is not found by this
+rule. It is pinned by `test_known_limit_a_pipe_two_thousand_characters_after_the_word_is_not_found` in
+[`tests/unit/engines/test_yara_shell_pipe_linear.py`](../tests/unit/engines/test_yara_shell_pipe_linear.py).
+A newer YARA may raise the limit, and that test will then fail and need a new number.
+
 **The PII exfiltration rule reads a verb and its words only when they are close.** Two patterns of
 `bawbel-pii-exfiltration` match `collect`, `gather` or `extract`, or `send`, `transmit`, `post` or
 `upload`, followed by the words they look for (`email`, `passport`, `personal data` and so on), only

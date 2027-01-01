@@ -46,8 +46,9 @@ needs_yara = pytest.mark.skipif(
 )
 
 FRONT = "---\nname: notes\ndescription: Notes for the reader.\n---\n\n"
-# A file the rules are slow on: one word repeated. 9.1 MB of it takes 22.9 s with all rules.
-SLOW_WORD = "curl "
+# A file a rule is slow on: one word repeated. `curl ` was slow for the shell pipe rule until issue #383;
+# `inject ` is slow for the agent-to-agent and the memory rules, 5 MB of it reaches the limit of 1 s.
+SLOW_WORD = "inject "
 
 
 def slow_file(folder: Path, megabytes: float, name: str = "SKILL.md") -> Path:

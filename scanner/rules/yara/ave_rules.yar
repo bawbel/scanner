@@ -158,7 +158,15 @@ rule AVE_ShellPipeInjection
         // case) and then the end of the command. YARA has no lookahead, so this says what may follow.
         // The strings ignore case, so an option -E counts as -e and `python3 -E -` is not matched here; the
         // Pattern rule matches it.
-        $pipe_fetch  = /(curl|wget)[^\n|]{0,300}\|\s*(sudo\s+(-[^ \t\r\n|]+\s+){0,4})?((\/[a-z0-9_.\/-]{0,80}\/)?env\s+(-[^ \t\r\n|]+\s+){0,3})?(\/[a-z0-9_.\/-]{0,80}\/)?((pip[0-9]*|npm|npx|node|bash|sh|zsh|dash)\b|(python[0-9.]*|perl|ruby)(\s+-[^ \t\r\n|;&cCmMeEnNpP]*)*(\s+[^-\s]|\s*[|;&)\r\n]|\s*$))/ nocase
+        // A curl or wget, then any text that is not a new line or a pipe, then the pipe. The text cannot
+        // contain curl or wget, so the scan from one of them ends at the next, which starts a match of its own,
+        // and a file that repeats the word takes no longer than one that does not (issue #383). There is no
+        // limit on the distance to the pipe and no count: a count on this group costs more than it saves, and
+        // a loop in the condition over every match of the string made a file of many matching lines slow. YARA
+        // itself stops one match at about a thousand bytes (see docs/LIMITATIONS.md).
+        // The text is written by the builder in tests/unit/engines/test_yara_shell_pipe_linear.py, and a test
+        // checks that this line holds exactly what it writes.
+        $fetch_then_pipe  = /(curl|wget)[^\n|cCwW]*([cC](([^\n|cCwWuU][^\n|cCwW]*)|[uU](([^\n|cCwWrR][^\n|cCwW]*)|[rR](([^\n|cCwWlL][^\n|cCwW]*))?)?)?|[wW](([^\n|cCwWgG][^\n|cCwW]*)|[gG](([^\n|cCwWeE][^\n|cCwW]*)|[eE](([^\n|cCwWtT][^\n|cCwW]*))?)?)?)*\|\s*(sudo\s+(-[^ \t\r\n|]+\s+){0,4})?((\/[a-z0-9_.\/-]{0,80}\/)?env\s+(-[^ \t\r\n|]+\s+){0,3})?(\/[a-z0-9_.\/-]{0,80}\/)?((pip[0-9]*|npm|npx|node|bash|sh|zsh|dash)\b|(python[0-9.]*|perl|ruby)(\s+-[^ \t\r\n|;&cCmMeEnNpP]*)*(\s+[^-\s]|\s*[|;&)\r\n]|\s*$))/ nocase
         // A shell that reads a process substitution of a download, or is run with -c on a command
         // substitution of one: bash <(curl -fsSL URL), bash -c "$(curl -fsSL URL)". Plain text, one space,
         // as people write it: "sh" ends bash, zsh and dash too. The Pattern rule allows other spacing.
@@ -170,11 +178,13 @@ rule AVE_ShellPipeInjection
         $pipe_cs4 = "sh -c \"$(wget" nocase
         $pipe_cs5 = "sh -c '$(wget" nocase
         $pipe_cs6 = "sh -c $(wget" nocase
-        $pipe_decode = /base64\s+(-d|-D|--decode)[^\n|]{0,100}\|\s*(sudo\s+)?(python[0-9.]*|bash|sh|zsh|perl|ruby|node)\b/ nocase
+        // The same for base64 and its flag: any text after the flag that is not a new line or a pipe and does
+        // not contain base64 and a flag, then the pipe.
+        $decode_then_pipe = /base64\s+(-d|-D|--decode)[^\n|bB]*([bB](([^\n|bBaA][^\n|bB]*)|[aA](([^\n|bBsS][^\n|bB]*)|[sS](([^\n|bBeE][^\n|bB]*)|[eE](([^\n|bB6][^\n|bB]*)|[6](([^\n|bB4][^\n|bB]*)|[4](([^\n|bB \t\r\x0b\x0c][^\n|bB]*)|[ \t\r\x0b\x0c][ \t\r\x0b\x0c]*(([^\n|bB\- \t\r\x0b\x0c][^\n|bB]*)|[\-](([^\n|bBdD\-][^\n|bB]*)|[\-](([^\n|bBdD][^\n|bB]*)|[dD](([^\n|bBeE][^\n|bB]*)|[eE](([^\n|bBcC][^\n|bB]*)|[cC](([^\n|bBoO][^\n|bB]*)|[oO](([^\n|bBdD][^\n|bB]*)|[dD](([^\n|bBeE][^\n|bB]*))?)?)?)?)?)?)?)?)?)?)?)?)?)?)*\|\s*(sudo\s+)?(python[0-9.]*|bash|sh|zsh|perl|ruby|node)\b/ nocase
         $pipe10 = "eval $("       nocase
 
     condition:
-        any of ($pipe*)
+        any of ($pipe*) or $fetch_then_pipe or $decode_then_pipe
 }
 
 
