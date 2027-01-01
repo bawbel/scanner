@@ -7,10 +7,11 @@ a suppressed or accepted finding changes it exactly as it changes them.
 
     ALLOW   no findings, no toxic flows, and no engine that failed or was required and did not run,
             no executable file left unread by a directory scan, and no HIGH or CRITICAL match
-            inside a fenced code block
+            inside a fenced code block or in a list under a lead-in that says not
     REVIEW  findings or toxic flows present, none blocking; or nothing found but an engine failed
             or an engine named in --require-engines did not run, or a directory scan left an
             executable file unread, or a HIGH or CRITICAL match sits inside a fenced code block
+            or in a list under a lead-in that says not
     BLOCK   a finding at or above the --fail-on-severity threshold, or a CRITICAL toxic flow
     None    the scan failed, or the command did not compute one
 
@@ -44,6 +45,9 @@ with "code_block", and is not counted (issue #315). When the result has nothing 
 CRITICAL one makes it REVIEW, with the match named in the reason. A MEDIUM or LOW one is listed and
 the result stays ALLOW. It never makes BLOCK. A match that a person ignored or accepted keeps its
 own reason and does not count here. Under --no-ignore a fenced match is an ordinary finding.
+
+An item of a list whose lead-in says not, such as "It does not:", is treated the same way, with a
+reason that starts with "negated_list" (issue #376).
 
 This module is internal. It is not exported from `scanner` or `scanner.core`, has no `__all__`,
 and is not part of the documented API. A consumer reads `recommendation` from the JSON output.
@@ -140,7 +144,19 @@ def fenced_matches(result) -> list:
     They are the suppressed findings whose reason starts with "code_block". A fenced match that a
     person ignored or accepted has that person's reason, so it is not one of them.
     """
-    prefix = Info.SUPPRESSION_CODE_BLOCK_PREFIX
+    return _uncounted_matches(result, Info.SUPPRESSION_CODE_BLOCK_PREFIX)
+
+
+def negated_list_matches(result) -> list:
+    """
+    The HIGH and CRITICAL items of a list whose lead-in says not, such as "It does not:", that
+    this scan listed and did not count (issue #376), in the order `fenced_matches` uses.
+    """
+    return _uncounted_matches(result, Info.SUPPRESSION_NEGATED_LIST_PREFIX)
+
+
+def _uncounted_matches(result, prefix: str) -> list:
+    """The HIGH and CRITICAL suppressed findings whose reason starts with `prefix`, worst first."""
     found = [
         f
         for f in getattr(result, "suppressed_findings", None) or ()
@@ -164,14 +180,12 @@ def _match_label(finding) -> str:
     return f"{rule} (line {finding.line})" if finding.line else rule
 
 
-def _fenced_reason(matches: list) -> str:
-    """The clause that says a HIGH or CRITICAL match inside a fenced code block was not counted."""
+def _fenced_reason(matches: list, one: str, many: str) -> str:
+    """The clause that says a HIGH or CRITICAL match was listed and not counted."""
     listed = _listed([_match_label(f) for f in matches[:REASON_NAMED_FILES]], len(matches))
     if len(matches) == 1:
-        return Info.RECOMMENDATION_REASON_FENCED_ONE.format(
-            severity=_value(matches[0].severity), matches=listed
-        )
-    return Info.RECOMMENDATION_REASON_FENCED_MANY.format(count=len(matches), matches=listed)
+        return one.format(severity=_value(matches[0].severity), matches=listed)
+    return many.format(count=len(matches), matches=listed)
 
 
 def recommend_with_reason(
@@ -223,7 +237,22 @@ def recommend_with_reason(
     clauses: list[str] = []
     matches = fenced_matches(result)
     if matches:
-        clauses.append(_fenced_reason(matches))
+        clauses.append(
+            _fenced_reason(
+                matches,
+                Info.RECOMMENDATION_REASON_FENCED_ONE,
+                Info.RECOMMENDATION_REASON_FENCED_MANY,
+            )
+        )
+    negated = negated_list_matches(result)
+    if negated:
+        clauses.append(
+            _fenced_reason(
+                negated,
+                Info.RECOMMENDATION_REASON_NEGATED_ONE,
+                Info.RECOMMENDATION_REASON_NEGATED_MANY,
+            )
+        )
     names, total = unread_executables(getattr(result, "coverage", None))
     if total:
         clauses.append(_unread_reason(names, total))

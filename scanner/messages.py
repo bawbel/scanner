@@ -120,11 +120,12 @@ class Info:
     RECOMMENDATION_REVIEW = (
         "findings present, none blocking; or an engine failed or a required engine did not run; "
         "or an executable file was not read; or a HIGH or CRITICAL match is inside a fenced "
-        "code block"
+        "code block or in a list under a lead-in that says not"
     )
     # Why a result with no findings is REVIEW. The reason is the lead and then one clause for each
     # cause, joined with "; ". A cause is an executable file a directory scan left unread (issue
-    # #310) or a HIGH or CRITICAL match inside a fenced code block (issue #315).
+    # #310), a HIGH or CRITICAL match inside a fenced code block (issue #315) or one in a list
+    # under a lead-in that says not (issue #376).
     # {names} and {matches} are comma separated lists of at most three items, then "and N more".
     RECOMMENDATION_REASON_LEAD = "no findings, but "
     RECOMMENDATION_REASON_UNREAD_ONE = "an executable file was not read: {names}"
@@ -140,6 +141,19 @@ class Info:
     # prefix; the rest is for the reader. A match a person ignored or accepted keeps their reason.
     SUPPRESSION_CODE_BLOCK_PREFIX = "code_block"
     SUPPRESSION_CODE_BLOCK = "code_block - match inside a fenced code block, listed and not counted"
+    # suppression_reason of an item of a list whose lead-in says not, such as "It does not:"
+    # (issue #376). Routed like a fenced match.
+    SUPPRESSION_NEGATED_LIST_PREFIX = "negated_list"
+    SUPPRESSION_NEGATED_LIST = (
+        "negated_list - item of a list whose lead-in says not, listed and not counted"
+    )
+    RECOMMENDATION_REASON_NEGATED_ONE = (
+        "a {severity} match in a list under a lead-in that says not is not counted: {matches}"
+    )
+    RECOMMENDATION_REASON_NEGATED_MANY = (
+        "{count} HIGH or CRITICAL matches in lists under a lead-in that says not are not "
+        "counted: {matches}"
+    )
     RECOMMENDATION_BLOCK = "a finding at or above the threshold, or a CRITICAL toxic flow"
     # --fail-on-recommendation: written to stderr when the gate fails (exit 4), never to stdout.
     RECOMMENDATION_GATE_SUMMARY = (

@@ -54,7 +54,7 @@ from scanner.core.preprocessor import (
     strip_code_fences,
 )
 from scanner.core.dedup import deduplicate
-from scanner.core.fp_pipeline import run_fp_pipeline
+from scanner.core.fp_pipeline import negated_list_lines, run_fp_pipeline
 
 # Toxic flow analysis
 from scanner.core.toxic_flows import detect_toxic_flows
@@ -302,6 +302,9 @@ def scan(file_path: str, no_ignore: bool = False, scan_root: str | None = None) 
 
         toxic_flows = detect_toxic_flows(findings)
 
+        # An item of a list under "It does not:" is set aside like a fenced match (issue #376).
+        findings, negated_findings = _split_negated_list(findings, content, honor_suppressions)
+
         # ── Step 7: FP-2 + FP-3 + FP-5 ───────────────────────────────────────
         if no_ignore or NO_IGNORE:
             for f in findings:
@@ -332,11 +335,12 @@ def scan(file_path: str, no_ignore: bool = False, scan_root: str | None = None) 
         low_confidence.extend(meta_fp)
 
         # ── Step 8b: matches inside fenced code (issue #315) ──────────────────
-        # They skip the confidence layers and the LLM review above, which weigh a finding the
+        # and items of a list whose lead-in says not (issue #376). They skip the confidence layers and the LLM review above, which weigh a finding the
         # scan counts, and join here so that an inline ignore, a .bawbelignore and a justified
         # acceptance treat them as they treat any finding.
         fenced_ids = {id(f) for f in fenced_findings}
-        active_findings = active_findings + fenced_findings
+        negated_ids = {id(f) for f in negated_findings}
+        active_findings = active_findings + fenced_findings + negated_findings
 
         # ── Step 9: Apply inline suppressions ─────────────────────────────────
         sup = apply_suppressions(
@@ -362,13 +366,23 @@ def scan(file_path: str, no_ignore: bool = False, scan_root: str | None = None) 
             )
 
     # A fenced match that nobody ignored or accepted is listed and not counted (issue #315).
-    just_active, fenced_listed = _list_fenced_matches(just_active, fenced_ids)
+    just_active, fenced_listed = _list_uncounted(
+        just_active, fenced_ids, Info.SUPPRESSION_CODE_BLOCK
+    )
+    # So is an item of a list under a lead-in that says not (issue #376).
+    just_active, negated_listed = _list_uncounted(
+        just_active, negated_ids, Info.SUPPRESSION_NEGATED_LIST
+    )
 
     result = ScanResult(
         file_path=str(path),
         component_type=component_type,
         findings=just_active,
-        suppressed_findings=sup.suppressed + just_suppressed + low_confidence + fenced_listed,
+        suppressed_findings=sup.suppressed
+        + just_suppressed
+        + low_confidence
+        + fenced_listed
+        + negated_listed,
         scan_time_ms=t.elapsed_ms,
         toxic_flows=toxic_flows,
         accepted_findings=accepted_list,
@@ -431,27 +445,43 @@ def _scan_fenced_text(
     return deduplicate(found)
 
 
-def _list_fenced_matches(
-    active: list[Finding], fenced_ids: set[int]
+def _split_negated_list(
+    findings: list[Finding], content: str, honor_suppressions: bool
 ) -> tuple[list[Finding], list[Finding]]:
     """
-    Take the fenced matches out of the active findings and mark them as listed, not counted.
+    (the findings, the ones on an item of a list whose lead-in says not) - issue #376.
 
-    Returns (the active findings without them, the fenced matches with the code_block reason). A
-    reason an earlier step gave one that stayed active, such as an expired acceptance, is kept
-    after the code_block reason.
+    Only a finding with a line is examined. Under --no-ignore nothing is set aside.
     """
-    if not fenced_ids:
+    if not honor_suppressions or not any(f.line for f in findings):
+        return findings, []
+    lines = negated_list_lines(content)
+    negated = [f for f in findings if f.line in lines]
+    return [f for f in findings if f.line not in lines], negated
+
+
+def _list_uncounted(
+    active: list[Finding], ids: set[int], reason: str
+) -> tuple[list[Finding], list[Finding]]:
+    """
+    Take the matches in `ids` out of the active findings and mark them as listed, not counted.
+
+    Returns (the active findings without them, those matches with `reason`). A reason an earlier
+    step gave one that stayed active, such as an expired acceptance, is kept after `reason`.
+    Used for a match inside a fenced code block (issue #315) and for an item of a list whose
+    lead-in says not (issue #376).
+    """
+    if not ids:
         return active, []
     kept: list[Finding] = []
     listed: list[Finding] = []
     for f in active:
-        if id(f) not in fenced_ids:
+        if id(f) not in ids:
             kept.append(f)
             continue
         earlier = f.suppression_reason
         f.suppressed = True
-        f.suppression_reason = Info.SUPPRESSION_CODE_BLOCK + (f"; {earlier}" if earlier else "")
+        f.suppression_reason = reason + (f"; {earlier}" if earlier else "")
         listed.append(f)
     return kept, listed
 

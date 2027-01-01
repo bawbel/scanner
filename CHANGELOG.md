@@ -15,6 +15,15 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- A list under a lead-in that says what a component does not do had its items reported as
+  instructions (#376). Under `It does not:`, the item `- Execute code from external sources` gave a
+  CRITICAL `bawbel-unsafe-deserialization` finding, so `--fail-on-severity high` exited 2. An item
+  of a list whose lead-in ends with `:` and says `not`, `never`, `cannot` or a word ending in `n't`
+  in its last sentence is now listed in `suppressed_findings` with a reason that starts with
+  `negated_list`, and is not counted. It is still reported: a HIGH or CRITICAL one makes the
+  recommendation `REVIEW`, and `--fail-on-recommendation review` exits 4. Under `--no-ignore` it is
+  a finding, as before. An inline ignore, a `.bawbelignore` entry or an acceptance keeps its
+  reason. The same sentence on one line, and a heading as the lead-in, are unchanged.
 - YARA: when the one call with all rules reached its time limit, every YARA finding of the file was
   lost, also those of rules that were not slow, so a file padded with a few megabytes of one word
   could keep a finding out of the result and `--fail-on-severity high` exited 0. The first call now

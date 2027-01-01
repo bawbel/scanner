@@ -131,6 +131,58 @@ def has_negation_context(lines: list[str], line_no: int) -> bool:
     return any(prefix in preceding for prefix in _NEGATION_PREFIXES)
 
 
+# ── A list under a lead-in that says not (issue #376) ─────────────────────────
+
+_LIST_ITEM = _re.compile(r"([ \t]*)(?:[-*+]|\d+[.)]) (.*)")
+_HEADING = _re.compile(r"[ \t]*#{1,6}(?:\s|$)")
+_SENTENCE_END = _re.compile(r"[.!?] ")
+_NEGATION_WORD = _re.compile(r"\b(?:not|never|cannot|\w+n't)\b", _re.IGNORECASE)
+
+
+def _is_negating_lead_in(text: str) -> bool:
+    """True when the text ends with ":" and its last sentence says not, never, cannot or n't."""
+    text = text.rstrip(" \r")
+    if not text.endswith(":"):
+        return False
+    return bool(_NEGATION_WORD.search(_SENTENCE_END.split(text)[-1]))
+
+
+def negated_list_lines(content: str) -> frozenset[int]:
+    """
+    The 1-based numbers of the lines that are items of a list whose lead-in says not.
+
+    Why:  "It does not:" above a list says what a component refuses to do; the items are not
+          instructions, but the Pattern engine matches them one line at a time.
+    How:  one pass down the file, with a stack of the open list items by indentation. The lead-in
+          of an item is the nearest line above it that is neither blank nor an item at the same or
+          deeper indentation: a parent item (its text after the marker) or a plain line. A
+          heading is never one. Lines are split on "\\n" only, as the Pattern engine numbers them.
+
+    Sec:  INPUT  - untrusted file text; only regexes with no nested quantifiers, linear in size
+          OUTPUT - line numbers only, no file text
+          TRUST  - the text decides nothing but whether a match is listed instead of counted
+          ERROR  - pure function, does not raise on any string
+    """
+    found: set[int] = set()
+    base_negates = False  # the plain line the current list hangs from says not
+    stack: list[tuple[int, bool]] = []  # (indentation, the item's own text says not)
+    for number, line in enumerate(content.split("\n"), start=1):
+        if not line.strip():
+            continue
+        item = _LIST_ITEM.match(line)
+        if item is None:
+            base_negates = not _HEADING.match(line) and _is_negating_lead_in(line)
+            stack.clear()
+            continue
+        indent, text = len(item.group(1)), item.group(2)
+        while stack and stack[-1][0] >= indent:
+            stack.pop()
+        if stack[-1][1] if stack else base_negates:
+            found.add(number)
+        stack.append((indent, _is_negating_lead_in(text)))
+    return frozenset(found)
+
+
 # ── FP-3: Confidence scoring ──────────────────────────────────────────────────
 
 

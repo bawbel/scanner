@@ -756,7 +756,7 @@ for its own workflows. On 2026-12-19 the tag `v4` of `github/codeql-action` poin
 `536ab0cf61cdc964bbc218ac93b5274e7c297b2c`, which is also the commit of the tag `v4.39.7`.
 
 A job that calls the command itself can also stop on a result the scanner would not `ALLOW`. The exit
-code from `--fail-on-severity` alone does not show a command inside a fenced code block, a CRITICAL toxic
+code from `--fail-on-severity` alone does not show a command inside a fenced code block, a match in a list under `It does not:`, a CRITICAL toxic
 flow, or a file that could not be scanned (see [Exit codes and the recommendation](#exit-codes-and-the-recommendation)):
 
 ```yaml
@@ -829,14 +829,15 @@ row that is true decides the exit code:
 Each result in the JSON output carries a `recommendation`. SARIF carries one for the whole run in
 `runs[].invocations[].properties.recommendation`, and the text summary prints it as a line. When a
 result is `REVIEW` only because a directory scan left an executable file unread, or because a
-HIGH or CRITICAL match sits inside a fenced code block, the reason is in
+HIGH or CRITICAL match sits inside a fenced code block or in a list under a lead-in that says not,
+the reason is in
 `recommendation_reason` (JSON, `null` otherwise) and `recommendationReason` (SARIF), and the text
 summary prints it in place of the general description.
 
 | `recommendation` | Meaning |
 |---|---|
-| `ALLOW` | No findings and no toxic flows from the engines that ran, and no engine failed, and no engine named in `--require-engines` was left out, and a directory scan did not leave an executable file unread, and no HIGH or CRITICAL match sits inside a fenced code block |
-| `REVIEW` | Findings or toxic flows are present, and none is blocking. Also a result with no findings where an engine failed, or an engine named in `--require-engines` did not run, or where a directory scan did not read an executable file, or where a HIGH or CRITICAL match sits inside a fenced code block |
+| `ALLOW` | No findings and no toxic flows from the engines that ran, and no engine failed, and no engine named in `--require-engines` was left out, and a directory scan did not leave an executable file unread, and no HIGH or CRITICAL match sits inside a fenced code block or in a list under a lead-in that says not (`It does not:`) |
+| `REVIEW` | Findings or toxic flows are present, and none is blocking. Also a result with no findings where an engine failed, or an engine named in `--require-engines` did not run, or where a directory scan did not read an executable file, or where a HIGH or CRITICAL match sits inside a fenced code block or in a list under a lead-in that says not |
 | `BLOCK` | A finding at or above the `--fail-on-severity` threshold (the test that gives exit `2`), or any CRITICAL toxic flow |
 | `null` | The scan of that file failed, or the command does not compute one (`bawbel creds`, `bawbel chain`, `bawbel report`, `bawbel ssc`: only `bawbel scan` does). In SARIF, `null` if any file has none |
 
@@ -848,9 +849,10 @@ How to read it:
 - **An engine that failed, or a required engine that did not run, turns `ALLOW` into `REVIEW`.** An engine failed when its reason in `engines_degraded` is `timeout`, `api_error`, `docker_unavailable`, `rules_missing` or `engine_error`. A required engine is one named in `--require-engines`, which also exits `3`. `BLOCK` is never lowered by either. `engines_run` and `engines_degraded` in the same result, and the `Engines:` line of the text output, say which engines ran and which did not, with the reason for each.
 - **A directory scan that did not read an executable file turns `ALLOW` into `REVIEW`.** The files are the executable-type files `coverage` lists (`.py`, `.pyc`, `.js`, `.mjs`, `.ts`, `.sh`, `.ps1`, `.bat`, `.rb`), including those inside `node_modules`. A file inside `.git` or a virtual environment, a file `.bawbelignore` matched (unless `--no-ignore` is given), and a single-file scan do not count. `BLOCK` and the exit codes are not changed. The unit is the directory that was scanned: scanning a folder that holds several skills gives `REVIEW` to every result with no findings if any one of them holds an unread executable file, so scan each skill folder on its own for an answer per skill.
 - **A HIGH or CRITICAL match inside a fenced code block turns `ALLOW` into `REVIEW`.** The match is in `suppressed_findings` with a `suppression_reason` that starts with `code_block`, and `recommendation_reason` names up to three of them. A MEDIUM or LOW one is listed and the result stays `ALLOW`. It is never `BLOCK`, and no exit code changes, because the exit code tests findings and this is not one. One you ignored or accepted does not count. Under `--no-ignore` the fence is not blanked, so the match is a finding: it can give `BLOCK` and exit `2` with `--fail-on-severity`.
+- **A HIGH or CRITICAL match on an item of a list under a lead-in that says not turns `ALLOW` into `REVIEW`.** A lead-in is the line above the list, or a parent item, that ends with `:` and says `not`, `never`, `cannot` or a word ending in `n't` in its last sentence, such as `It does not:`. The match is in `suppressed_findings` with a `suppression_reason` that starts with `negated_list`, and `recommendation_reason` names up to three of them. A MEDIUM or LOW one is listed and the result stays `ALLOW`. It is never `BLOCK` and changes no exit code, so `--fail-on-severity` exits `0` even when `It does not:` sits above a real instruction; `--fail-on-recommendation review` exits `4`. One you ignored or accepted does not count. Under `--no-ignore` the match is a finding.
 - **`ALLOW` still says nothing about what no engine looked at**, such as a file type a directory scan does not list.
 - **A file that could not be scanned has no recommendation** (`null`), for example one over the size limit (`E006`, 10 MB by default). Without the flag its exit code is `0`. With `--fail-on-recommendation`, `review` or `block`, it exits `4`: a gate cannot pass a file it could not read. A scan that finds nothing it can scan, such as an empty folder or a folder with only a `.py` file, prints `No scannable files found` and exits `0`. With `--fail-on-recommendation`, `review` or `block`, it exits `4` and says why on stderr, because a gate cannot pass a scan that read nothing. In that case, with `--format json` or `--format sarif`, stdout holds only the line `No scannable files found.`, with or without the flag (the text report adds a `Not scanned:` line for the files it skipped).
-- Suppressed and accepted findings are not counted, as they are not for the exit code. The one kind that is read is the `code_block` match above, and your own ignore or acceptance of it is honoured.
+- Suppressed and accepted findings are not counted, as they are not for the exit code. The kinds that are read are the `code_block` and `negated_list` matches above, and your own ignore or acceptance of one is honoured.
 
 **A default install.** An engine that is not installed, has no API key (`llm`), or is off by default (`sandbox`) does not, by itself, turn `ALLOW` into `REVIEW`, because a default install does not run every engine. So on a default install a file with no findings is `ALLOW`, and the text output prints what that covers: "no findings from the engines that ran", followed by the `Engines:` line that lists the ones that did not run and why. `ALLOW` does not say that the engines that did not run would find nothing. A caller that needs an engine to have run names it in `--require-engines`: if it did not run, the exit code is `3` and the recommendation is `REVIEW`.
 

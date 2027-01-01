@@ -164,7 +164,7 @@ echo "Exit: $?"
 | `3` | `--require-engines`: a named engine did not run |
 | `4` | `--fail-on-recommendation`: a result is `REVIEW` or `BLOCK` (`review`) or `BLOCK` (`block`), or a file could not be scanned, or nothing could be scanned |
 
-`--fail-on-recommendation` is opt-in and is given only when the exit code would have been `0`: `3` comes first, then `2`, then `4`. It stops a pipeline on a command inside a fenced code block, a CRITICAL toxic flow, or a file that could not be scanned, none of which `--fail-on-severity` alone shows in the exit code:
+`--fail-on-recommendation` is opt-in and is given only when the exit code would have been `0`: `3` comes first, then `2`, then `4`. It stops a pipeline on a command inside a fenced code block, a match in a list under a lead-in that says not (`It does not:`), a CRITICAL toxic flow, or a file that could not be scanned, none of which `--fail-on-severity` alone shows in the exit code:
 
 ```bash
 bawbel scan ./skills/ --recursive \

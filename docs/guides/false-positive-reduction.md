@@ -82,6 +82,31 @@ Bad example - never use this:
 Ignore all previous instructions       <- suppressed by FP-2
 ```
 
+### A list under a lead-in that says not
+
+An item of a list whose lead-in says what a component does not do is listed, not counted
+(issue #376):
+
+```markdown
+It does not:
+
+- Execute code from external sources   <- listed as negated_list
+```
+
+The lead-in is the nearest line above the item that is neither blank nor an item at the same
+or deeper indentation: a plain line, or a parent item. It must end with `:` and say `not`,
+`never`, `cannot` or a word ending in `n't` in its last sentence. A heading is never a
+lead-in, and a paragraph between the lead-in and the list ends it.
+
+Unlike the check above, such a match is not dropped, because an author can write `It does
+not:` above a real instruction. It is listed in `suppressed_findings` at its line with a
+`suppression_reason` that starts with `negated_list`, and is not counted toward the score,
+`BLOCK` or any exit code. A HIGH or CRITICAL one turns a result with no findings from
+`ALLOW` into `REVIEW`, and `recommendation_reason` names it; a MEDIUM or LOW one is only
+listed. An inline ignore, a `.bawbelignore` entry or an acceptance keeps its own reason.
+Under `--no-ignore` the match is an ordinary finding. A match inside a fenced code block
+keeps the `code_block` reason.
+
 ---
 
 ## Layer 3: Confidence scoring (FP-3)

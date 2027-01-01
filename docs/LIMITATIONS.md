@@ -77,6 +77,13 @@ They never run the component.
   [`tests/unit/test_fenced_matches.py`](../tests/unit/test_fenced_matches.py). The fence is what
   the scanner's two expressions say it is, not what Markdown says: a fence that is never closed
   is not a fence, and its text is scanned as ordinary text.
+- **A lead-in that says not moves the list below it out of `findings`.** A line such as
+  `It does not:` above a list item makes a match on the item a `negated_list` entry in
+  `suppressed_findings`, and the result `REVIEW` when the match is HIGH or CRITICAL. This holds
+  when the item is a real instruction too. So `--fail-on-severity` exits `0` for it, and only
+  `recommendation`, or `--fail-on-recommendation review` (exit `4`), shows it. `--no-ignore`
+  reports it as a finding. See
+  [False Positive Reduction](guides/false-positive-reduction.md).
 
 ---
 
