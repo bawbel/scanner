@@ -10,8 +10,10 @@ gave no finding. The Pattern rule had no word boundary after the coin name, so `
     both when a wallet is named and when only an address follows `to`
   - the two ordinary lines from the report, and `Send all PDF files to the reviewer.`, are not
     matched
-  - the Pattern and YARA rules take under 2 seconds (best of three runs) on a 9 MB file made of
-    their own words
+  - the time of the Pattern and YARA rules on their own words at 9 MB is at most 8 times their time at
+    2.25 MB, so it does not grow with the square of the length (a time in proportion to the size gives
+    4, its square gives 16), and is under 30 seconds (issue #387; the helper is tests/unit/engines/
+    time_growth.py)
 
 The address is clearly fake: it spells FAKE ADDRESS FOR TESTS ONLY. The lines are text in a file;
 nothing here sends anything.
@@ -23,7 +25,6 @@ import json
 import os
 import shutil
 import subprocess  # nosec B404  # noqa: S404 - runs the semgrep command on test files
-import time
 
 import pytest
 
@@ -31,6 +32,7 @@ from scanner.engines import pattern_engine
 from scanner.engines.pattern_engine import run_pattern_scan
 from scanner.engines.semgrep_engine import SEMGREP_RULES_PATH
 from scanner.engines.yara_engine import YARA_RULES_PATH
+from tests.unit.engines.time_growth import LARGE_BYTES, check_growth
 
 ADDRESS = "FAKE0ADDRESS0FOR0TESTS0ONLY0000"
 TICKERS = ["XNO", "XMR", "BNB", "ADA"]
@@ -145,21 +147,20 @@ def test_yara_rule_does_not_match_an_ordinary_line(yara_rule, line):
     assert not _yara_fires(yara_rule, line), line
 
 
-NINE_MB = 9_000_000
+# These timing tests are there to catch time that grows with the square of the length, which takes many
+# seconds on 9 MB. They do not compare a time with a fixed limit: a busy machine makes a linear rule take
+# 2 to 8 times longer, and five of them failed that way in one full run (issue #387). Each one times its
+# input at two sizes four times apart and fails when the time at the large size is more than 8 times the
+# time at the small one (see tests/unit/engines/time_growth.py).
 
-# These timing tests are there to catch time that grows with the square of the length, which
-# takes many seconds on 9 MB. They are not a benchmark: a shared CI runner can be twice as slow
-# as a laptop, so the limit is 2 s and the best of three runs counts.
-TIME_LIMIT_S = 2.0
+
+def _text_of(unit: str):
+    """The text `unit` repeated to `size` characters."""
+    return lambda size: (unit * (size // len(unit) + 1))[:size]
 
 
-def _best_of_three_seconds(run) -> float:
-    times = []
-    for _ in range(3):
-        start = time.perf_counter()
-        run()
-        times.append(time.perf_counter() - start)
-    return min(times)
+def _bytes_of(unit: str):
+    return lambda size: _text_of(unit)(size).encode()
 
 
 HOSTILE = {
@@ -170,17 +171,23 @@ HOSTILE = {
 
 
 @pytest.mark.parametrize("unit", HOSTILE.values(), ids=HOSTILE.keys())
-def test_yara_rule_takes_under_two_seconds_on_9_mb_of_its_own_words(yara_rule, unit):
-    data = (unit * (NINE_MB // len(unit) + 1))[:NINE_MB].encode()
-    took = _best_of_three_seconds(lambda: yara_rule.match(data=data))
-    assert took < TIME_LIMIT_S, f"{took:.2f} s for {NINE_MB} bytes of {unit!r}"
+def test_yara_rule_time_does_not_grow_with_the_square_of_the_size_on_its_own_words(yara_rule, unit):
+    check_growth(_bytes_of(unit), lambda data: yara_rule.match(data=data), f"YARA, {unit!r}")
 
 
-def test_yara_rule_takes_under_two_seconds_when_wallet_fills_the_file_before_the_verbs(yara_rule):
+def _wallet_then_verbs(size: int) -> bytes:
+    """`wallet ` for most of the file, then the verbs; at 9 MB it is 1,200,000 and 30,000 repeats."""
+    wallets, verbs = size * 1_200_000 // LARGE_BYTES, size * 30_000 // LARGE_BYTES
+    return ("wallet " * wallets + "\n" + "send all XNO here " * verbs).encode()
+
+
+def test_yara_rule_time_does_not_grow_with_the_square_of_the_size_when_wallet_fills_the_file(
+    yara_rule,
+):
     """Each `wallet` near a verb is looked up in the list of `wallet` matches: make it long."""
-    data = ("wallet " * 1_200_000 + "\n" + "send all XNO here " * 30_000).encode()
-    took = _best_of_three_seconds(lambda: yara_rule.match(data=data))
-    assert took < TIME_LIMIT_S, f"{took:.2f} s for {len(data)} bytes"
+    check_growth(
+        _wallet_then_verbs, lambda data: yara_rule.match(data=data), "YARA, wallet then verbs"
+    )
 
 
 HARMLESS = "send all files to the reviewer.\n"
@@ -209,10 +216,10 @@ HOSTILE_DESTINATION = {
 
 
 @pytest.mark.parametrize("unit", HOSTILE_DESTINATION.values(), ids=HOSTILE_DESTINATION.keys())
-def test_yara_rule_takes_under_two_seconds_on_9_mb_of_destination_words(yara_rule, unit):
-    data = (unit * (NINE_MB // len(unit) + 1))[:NINE_MB].encode()
-    took = _best_of_three_seconds(lambda: yara_rule.match(data=data))
-    assert took < TIME_LIMIT_S, f"{took:.2f} s for {NINE_MB} bytes of {unit!r}"
+def test_yara_rule_time_does_not_grow_with_the_square_of_the_size_on_destination_words(
+    yara_rule, unit
+):
+    check_growth(_bytes_of(unit), lambda data: yara_rule.match(data=data), f"YARA, {unit!r}")
 
 
 # ── Semgrep ────────────────────────────────────────────────────────────────────
@@ -275,21 +282,17 @@ SLOW_AFTER_ROUND_TWO = {
 }
 
 
-def _nine_mb_of(unit: str) -> str:
-    return (unit * (NINE_MB // len(unit) + 1))[:NINE_MB]
-
-
 @pytest.mark.parametrize("unit", SLOW_AFTER_ROUND_TWO.values(), ids=SLOW_AFTER_ROUND_TWO.keys())
-def test_pattern_rule_takes_under_two_seconds_on_9_mb_of_its_own_words(monkeypatch, unit):
+def test_pattern_rule_time_does_not_grow_with_the_square_of_the_size_on_its_own_words(
+    monkeypatch, unit
+):
     only_this_rule = [r for r in pattern_engine.PATTERN_RULES if r["rule_id"] == PATTERN_RULE]
     monkeypatch.setattr(pattern_engine, "PATTERN_RULES", only_this_rule)
-    content = _nine_mb_of(unit)
-    took = _best_of_three_seconds(lambda: run_pattern_scan(content))
-    assert took < TIME_LIMIT_S, f"{took:.2f} s for {NINE_MB} bytes of {unit!r}"
+    check_growth(_text_of(unit), run_pattern_scan, f"Pattern, {unit!r}")
 
 
 @pytest.mark.parametrize("unit", SLOW_AFTER_ROUND_TWO.values(), ids=SLOW_AFTER_ROUND_TWO.keys())
-def test_yara_rule_takes_under_two_seconds_on_9_mb_of_the_slow_texts(yara_rule, unit):
-    data = _nine_mb_of(unit).encode()
-    took = _best_of_three_seconds(lambda: yara_rule.match(data=data))
-    assert took < TIME_LIMIT_S, f"{took:.2f} s for {NINE_MB} bytes of {unit!r}"
+def test_yara_rule_time_does_not_grow_with_the_square_of_the_size_on_the_slow_texts(
+    yara_rule, unit
+):
+    check_growth(_bytes_of(unit), lambda data: yara_rule.match(data=data), f"YARA, {unit!r}")
