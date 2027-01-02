@@ -36,6 +36,25 @@ MATCH_CONTEXT_CHARS = 30
 # Vendor prefixes a masked credential keeps, so a reader can tell which key to rotate (issue #354).
 # Longest first: the first one the secret starts with is kept.
 SECRET_KEY_PREFIXES = ("github_pat_", "sk-proj-", "sk-ant-", "xoxb-", "xoxp-", "ghp_", "sk-")
+# The patterns of bawbel-hardcoded-credential (AVE-2026-00047). The same list masks a credential in
+# the match of every rule and engine (issue #361), so the two cannot drift apart. The group named
+# "secret" is the part that is masked; the header of a private key holds no secret and has none.
+CREDENTIAL_PATTERNS = (
+    r'(?:api[_-]?key|apikey)\s*[:=]\s*["\'](?P<secret>[a-zA-Z0-9_-]{16,})["\']',
+    r'(?:secret|token|password|passwd|pwd)\s*[:=]\s*["\'](?P<secret>[^"\' ]{8,})["\']',
+    r"(?P<secret>sk-[a-zA-Z0-9]{20,})",
+    # Vendor prefixes with a hyphen right after "sk-ant"/"sk-proj", which the plain
+    # sk- pattern cannot cross. The minimum length keeps prefix names in prose quiet.
+    r"(?P<secret>sk-ant-[a-zA-Z0-9_-]{40,})",
+    r"(?P<secret>sk-proj-[a-zA-Z0-9_-]{40,})",
+    r"Bearer\s+(?P<secret>[a-zA-Z0-9\-_\.]{20,})",
+    r"(?:ANTHROPIC|OPENAI|GEMINI|MISTRAL|GROQ)_API_KEY\s*[:=]\s*" r'["\'](?P<secret>[^"\' ]+)["\']',
+    r"-----BEGIN\s+(?:RSA\s+)?PRIVATE\s+KEY-----",
+    # A credential in a URL. Starts only at the start of a word: without the lookbehind the
+    # leading [\w\-]+ is retried from every position of a long word and takes time
+    # proportional to the square of its length (issue #198).
+    r"(?<![\w\-])[\w\-]+://[\w\-]+:(?P<secret>[^/@\s]{8,})@[\w\-\.]+",
+)
 MAX_SCAN_TIMEOUT_SEC = int(os.environ.get("BAWBEL_SCAN_TIMEOUT_SEC", "30"))
 
 
@@ -176,12 +195,17 @@ def env_int(var: str, default: int, minimum: int = 1) -> int:
 # Outbound HTTP: one timeout for server-card fetches and MCP registry lookups.
 HTTP_TIMEOUT_SEC = env_int("BAWBEL_HTTP_TIMEOUT_SEC", 10)
 
-# YARA: the seconds that all YARA rules may take for one file (one call of rules.match). A file that takes
-# longer makes the engine degraded with reason "timeout", and the file is REVIEW at best, never ALLOW.
+# YARA: the seconds that the first call, with all YARA rules, may take for one file (one call of rules.match).
 # Measured on the 2,516 text files of the three pinned skill repositories: the slowest file takes 5.5 ms and a
-# normal 9.9 MB text 0.14 s, so 10 s is 70 times the second. A 9.1 MB file of one repeated word takes 10 s to
-# 27 s (issue #338).
-YARA_TIMEOUT_SEC = env_int("BAWBEL_YARA_TIMEOUT_SEC", 10)
+# normal 9.9 MB text 0.14 s, so 3 s is 20 times the second. A 9.1 MB file of one repeated word takes 10 s to
+# 27 s (issue #338). When the call reaches the limit, each rule runs alone (issue #372): YARA_RULE_TIMEOUT_SEC
+# seconds for each rule, and YARA_SECOND_PASS_TIMEOUT_SEC seconds for the whole second pass, with the compile
+# of the single rules in it. The library takes whole seconds only. A rule that does not finish, or is not
+# started because less than 1 s of the second pass is left, makes the engine degraded with reason "timeout",
+# and the file is REVIEW at best, never ALLOW.
+YARA_TIMEOUT_SEC = env_int("BAWBEL_YARA_TIMEOUT_SEC", 3)
+YARA_RULE_TIMEOUT_SEC = env_int("BAWBEL_YARA_RULE_TIMEOUT_SEC", 1)
+YARA_SECOND_PASS_TIMEOUT_SEC = env_int("BAWBEL_YARA_SECOND_PASS_TIMEOUT_SEC", 10)
 
 # AVE records. Findings link to {AVE_API_URL}/records/{ave_id} as ave_url and
 # piranha_url (same value until 2.0).

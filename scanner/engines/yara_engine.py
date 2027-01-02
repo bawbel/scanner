@@ -10,13 +10,15 @@ No Python code changes needed.
 
 import contextlib
 import os
+import re
 import tempfile
 import threading
+import time
 from pathlib import Path
 from typing import Optional
 
 from scanner.ave_meta import get_ave_meta
-from scanner.config import YARA_TIMEOUT_SEC
+from scanner.config import YARA_RULE_TIMEOUT_SEC, YARA_SECOND_PASS_TIMEOUT_SEC, YARA_TIMEOUT_SEC
 from scanner.core.engine_ledger import error_code, report_degraded, report_ran
 from scanner.messages import Errors, Logs  # noqa: F401
 from scanner.models import DegradedReason, Finding, Severity
@@ -24,6 +26,7 @@ from scanner.utils import (
     Timer,
     ave_record_url,
     get_logger,
+    mask_credentials,
     parse_cvss,
     parse_severity,
     truncate_match,
@@ -58,11 +61,75 @@ def _compiled_rules(yara_module):
         return _compiled[2]
 
 
+# The clock of the second pass. A test replaces it.
+_now = time.monotonic
+
+_RULE_START = re.compile(r"^rule\s+(\w+)", re.M)
+
+
+def _split_rules(text: str) -> list[tuple[str, str]]:
+    """
+    The rule file as one source per rule: (name, source), the source being what comes before the first
+    rule (the imports) and then that rule alone. The file has no `private` or `global` rule, which could
+    not be run alone, and a test pins that every rule compiles alone and finds what the whole file finds.
+    """
+    starts = list(_RULE_START.finditer(text))
+    header = text[: starts[0].start()] if starts else ""
+    ends = [m.start() for m in starts[1:]] + [len(text)]
+    return [(m.group(1), header + text[m.start() : end]) for m, end in zip(starts, ends)]
+
+
 def _is_yara_timeout(yara_module, error: Exception) -> bool:
     """True when `error` is the library's timeout error. A module without that class (a test double)
     never matches, so any other error is still reported as an engine error."""
     timeout_error = getattr(yara_module, "TimeoutError", None)
     return isinstance(timeout_error, type) and isinstance(error, timeout_error)
+
+
+def _match_each_rule(yara_module, data: bytes, file_path: str) -> tuple[list, list[str]]:
+    """
+    Run each rule alone on `data`, after the one call with all rules reached its limit (issue #372).
+
+    Each rule gets YARA_RULE_TIMEOUT_SEC seconds, and the whole pass gets YARA_SECOND_PASS_TIMEOUT_SEC. A
+    rule is compiled when its turn comes, run, and dropped before the next: compiled rules are not kept,
+    because keeping all of them took 315 MB (one rule alone is about 8 MB), and a rule that is not started
+    is not compiled. The compile takes from the time of the pass. The library takes whole seconds, so a
+    rule is not started with less than 1 s left, and the last call gets only what is left: the limits
+    given to the calls add up to the limit of the pass.
+
+    Returns the matches of the rules that finished and the names of the rules that did not: those that
+    reached their limit and those that were not started. Any other error is raised to the caller.
+    """
+    deadline = _now() + YARA_SECOND_PASS_TIMEOUT_SEC
+    sources = _split_rules(YARA_RULES_PATH.read_text(encoding="utf-8"))
+    matches: list = []
+    unfinished: list[str] = []
+    for name, source in sources:
+        if int(deadline - _now()) < 1:
+            unfinished.append(name)
+            continue
+        rules = yara_module.compile(source=source)
+        seconds = min(YARA_RULE_TIMEOUT_SEC, int(deadline - _now()))
+        if seconds < 1:  # the compile used the last second
+            unfinished.append(name)
+            continue
+        try:
+            matches.extend(rules.match(data=data, timeout=seconds))
+        except Exception as error:
+            if not _is_yara_timeout(yara_module, error):
+                raise
+            unfinished.append(name)
+        finally:
+            del rules
+    if unfinished:
+        log.warning(
+            Logs.YARA_RULES_UNFINISHED,
+            len(unfinished),
+            len(sources),
+            file_path,
+            ", ".join(unfinished),
+        )
+    return matches, unfinished
 
 
 def run_yara_scan(
@@ -119,6 +186,7 @@ def run_yara_scan(
             tmp_path = None
             scan_target = file_path
 
+    unfinished: list[str] = []
     with Timer() as t:
         try:
             rules = _compiled_rules(yara)
@@ -127,7 +195,17 @@ def run_yara_scan(
             # (e.g. [ ] * ?) as glob wildcards
             path_obj = Path(scan_target)
             file_data = path_obj.read_bytes()
-            matches = rules.match(data=file_data, timeout=YARA_TIMEOUT_SEC)
+            try:
+                matches = rules.match(data=file_data, timeout=YARA_TIMEOUT_SEC)
+            except Exception as first_error:
+                if not _is_yara_timeout(yara, first_error):
+                    raise
+                # The one call with all rules did not finish. Each rule runs alone on the same bytes, so
+                # the findings of the rules that finish are kept (issue #372). A file that is slow for the
+                # rules must not be a way to look clean: a rule that does not finish keeps the engine
+                # degraded with the reason "timeout", and the file is REVIEW at best (issue #338).
+                log.warning(Logs.ENGINE_TIMEOUT, "yara", file_path, YARA_TIMEOUT_SEC)
+                matches, unfinished = _match_each_rule(yara, file_data, file_path)
 
         except yara.SyntaxError as e:
             log.error(Logs.ENGINE_ERROR, "yara", file_path, type(e).__name__)
@@ -141,17 +219,10 @@ def run_yara_scan(
             return findings
 
         except Exception as e:  # nosec B110
-            if _is_yara_timeout(yara, e):
-                # The rules did not finish in time. No finding is given for the file, the engine is
-                # reported as degraded with the reason "timeout", and the file is REVIEW at best: a
-                # file that is slow for the rules must not be a way to look clean (issue #338).
-                log.warning(Logs.ENGINE_TIMEOUT, "yara", file_path, YARA_TIMEOUT_SEC)
-                report_degraded("yara", DegradedReason.TIMEOUT, error_code(Errors.SEMGREP_TIMEOUT))
-            else:
-                log.error(Logs.ENGINE_ERROR, "yara", file_path, type(e).__name__)
-                report_degraded(
-                    "yara", DegradedReason.ENGINE_ERROR, error_code(Errors.YARA_SCAN_FAILED)
-                )
+            log.error(Logs.ENGINE_ERROR, "yara", file_path, type(e).__name__)
+            report_degraded(
+                "yara", DegradedReason.ENGINE_ERROR, error_code(Errors.YARA_SCAN_FAILED)
+            )
             if tmp_path:
                 with contextlib.suppress(OSError):
                     os.unlink(tmp_path)
@@ -170,7 +241,7 @@ def run_yara_scan(
             try:
                 first_string = match.strings[0]
                 raw = getattr(first_string, "instances", [])
-                match_text = str(raw[0])[:MAX_MATCH_LENGTH] if raw else None
+                match_text = mask_credentials(str(raw[0]))[:MAX_MATCH_LENGTH] if raw else None
             except Exception:  # nosec B110
                 match_text = None
 
@@ -208,7 +279,10 @@ def run_yara_scan(
             None,
         )
 
-    report_ran("yara")
+    if unfinished:
+        report_degraded("yara", DegradedReason.TIMEOUT, error_code(Errors.SEMGREP_TIMEOUT))
+    else:
+        report_ran("yara")
     log.debug(Logs.ENGINE_COMPLETE, "yara", len(findings), t.elapsed_ms)
     return findings
 

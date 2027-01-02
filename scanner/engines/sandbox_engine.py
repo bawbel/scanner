@@ -32,7 +32,13 @@ from typing import Optional
 from scanner.core.engine_ledger import error_code, report_degraded, report_ran
 from scanner.messages import Errors, Logs
 from scanner.models import DegradedReason, Finding, Severity
-from scanner.utils import Timer, ave_record_url, get_logger, run_subprocess
+from scanner.utils import (
+    Timer,
+    ave_record_url,
+    get_logger,
+    mask_credentials,
+    run_subprocess,
+)
 
 log = get_logger(__name__)
 
@@ -303,7 +309,7 @@ def _parse_report(report: dict, file_path: str) -> list[Finding]:
                     severity=Severity(sev),
                     aivss_score=aivss_score,
                     line=line,
-                    match=dst[:80],
+                    match=mask_credentials(dst)[:80],
                     engine="sandbox",
                     **_EVIDENCE,
                     owasp=["ASI01", "ASI08"],
@@ -333,7 +339,7 @@ def _parse_report(report: dict, file_path: str) -> list[Finding]:
                     severity=Severity(sev),
                     aivss_score=aivss_score,
                     line=line,
-                    match=f"{op} {path}"[:80],
+                    match=mask_credentials(f"{op} {path}")[:80],
                     engine="sandbox",
                     **_EVIDENCE,
                     owasp=["ASI07"],
@@ -359,7 +365,7 @@ def _parse_report(report: dict, file_path: str) -> list[Finding]:
                     severity=Severity(sev),
                     aivss_score=aivss_score,
                     line=line,
-                    match=cmd[:80],
+                    match=mask_credentials(cmd)[:80],
                     engine="sandbox",
                     **_EVIDENCE,
                     owasp=["ASI07"],
@@ -389,7 +395,7 @@ def _parse_report(report: dict, file_path: str) -> list[Finding]:
                 severity=Severity("HIGH"),
                 aivss_score=8.0,
                 line=line,
-                match=value[:80],
+                match=mask_credentials(value)[:80],
                 engine="sandbox",
                 **_EVIDENCE,
                 owasp=["ASI01"],

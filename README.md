@@ -561,6 +561,10 @@ deprecated: it is removed in 2.0. The opt-in false-positive signal sends nothing
 Bawbel Scanner implements [**AVE** (Agentic Vulnerability Enumeration)](https://aveproject.org),
 the behavioral classification standard for agentic AI components.
 
+AVE is an open classification of agent attack behavior. It was started by the founder of Bawbel,
+who [still maintains it](https://github.com/aveproject/ave/blob/main/GOVERNANCE.md). It has its own
+repository and rules, and any tool can use it.
+
 AVE assigns stable identifiers to distinct attack classes, each with an AIVSS score,
 a behavioral fingerprint, OWASP MCP Top 10 and MITRE ATLAS mappings, and indicators of
 compromise. A finding maps to an AVE ID when a record describes it, so teams using different

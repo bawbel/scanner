@@ -82,6 +82,7 @@ class Logs:
     ENGINE_COMPLETE = "Engine complete: engine=%s findings=%d time_ms=%d"
     ENGINE_ERROR = "Engine error: engine=%s path=%s error=%s"
     ENGINE_TIMEOUT = "Engine timeout: engine=%s path=%s timeout_sec=%d"
+    YARA_RULES_UNFINISHED = "YARA: %d of %d rules did not finish: path=%s rules=%s"
 
     # LLM inference usage (issue #150)
     INFERENCE_NOT_REPORTED = "LLM call reported no usage, so none is recorded: model=%s"

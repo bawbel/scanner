@@ -34,7 +34,7 @@ We will acknowledge within 48 hours and coordinate disclosure.
 If you found a vulnerability in an MCP server, skill file, or other agentic
 component, that is a candidate for a new AVE record.
 
-AVE is an independent project. See
+AVE is a separate project, also maintained by the founder of Bawbel. See
 [aveproject/ave CONTRIBUTING.md](https://github.com/aveproject/ave/blob/main/CONTRIBUTING.md),
 or email **aveproject.org@gmail.com**.
 

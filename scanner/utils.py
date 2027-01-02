@@ -25,6 +25,7 @@ Usage (direct class):
 import json
 import logging
 import os
+import re
 import subprocess  # nosec B404  # noqa: S404
 import time
 from pathlib import Path
@@ -32,6 +33,7 @@ from typing import Optional
 
 from scanner.config import (
     AVE_RECORD_URL_TEMPLATE,
+    CREDENTIAL_PATTERNS,
     LITELLM_LOCAL_COST_MAP_ENV,
     SECRET_KEY_PREFIXES,
 )
@@ -371,6 +373,37 @@ class TextSanitiser:
         prefix = next((p for p in SECRET_KEY_PREFIXES if secret.startswith(p)), "")
         return prefix + Info.CREDENTIAL_MASK.format(length=len(secret) - len(prefix))
 
+    # Only the patterns with a "secret" group: the private key header has nothing to mask.
+    _CREDENTIAL_RES = tuple(
+        re.compile(p, re.IGNORECASE) for p in CREDENTIAL_PATTERNS if "(?P<secret>" in p
+    )
+
+    @staticmethod
+    def mask_credentials(text: Optional[str]) -> Optional[str]:
+        """Mask every credential that bawbel-hardcoded-credential finds in text; keep the rest.
+
+        Any rule or engine can quote a key in its match (issue #361). Call this before the text is
+        cut to a length limit, so that a key across the cut is not shown in part. Overlapping or
+        touching secrets are joined and masked once. None and text with no credential come back as
+        they are. Each pattern is one pass of re.finditer, so the time grows with the text length.
+        """
+        if not isinstance(text, str) or not text:
+            return text
+        spans = sorted(
+            m.span("secret") for rx in TextSanitiser._CREDENTIAL_RES for m in rx.finditer(text)
+        )
+        merged: list[list[int]] = []
+        for start, end in spans:
+            if merged and start <= merged[-1][1]:
+                merged[-1][1] = max(merged[-1][1], end)
+            else:
+                merged.append([start, end])
+        parts, pos = [], 0
+        for start, end in merged:
+            parts += [text[pos:start], TextSanitiser.mask_secret(text[start:end])]
+            pos = end
+        return "".join(parts) + text[pos:]
+
     @staticmethod
     def parse_severity(severity_str: str, fallback: str = "HIGH") -> str:
         """Validate and normalise a severity string."""
@@ -557,6 +590,11 @@ def truncate_match(text: Optional[str], max_len: int) -> Optional[str]:
 def mask_secret(secret: str) -> str:
     """Alias for TextSanitiser.mask_secret(secret)."""
     return TextSanitiser.mask_secret(secret)
+
+
+def mask_credentials(text: Optional[str]) -> Optional[str]:
+    """Alias for TextSanitiser.mask_credentials(text)."""
+    return TextSanitiser.mask_credentials(text)
 
 
 def ave_record_url(ave_id: Optional[str]) -> Optional[str]:

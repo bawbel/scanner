@@ -30,7 +30,9 @@ BAWBEL_LOG_LEVEL=DEBUG bawbel scan ./skill.md
 |---|---|---|
 | `BAWBEL_MAX_FILE_SIZE_MB` | `10` | Skip files larger than N megabytes |
 | `BAWBEL_SCAN_TIMEOUT_SEC` | `30` | Subprocess timeout for Semgrep |
-| `BAWBEL_YARA_TIMEOUT_SEC` | `10` | Seconds that all YARA rules may take for one file. A file that takes longer gives no YARA finding, the engine is reported degraded (reason `timeout`, code `E013`) and the file is `REVIEW` at best, never `ALLOW`. A value that is not a positive integer is ignored with a warning |
+| `BAWBEL_YARA_TIMEOUT_SEC` | `3` | Seconds that the first YARA call, with all rules, may take for one file. When it reaches the limit, each rule runs alone and the findings of the rules that finish are kept. A rule that does not finish makes the engine degraded (reason `timeout`, code `E013`) and the file is `REVIEW` at best, never `ALLOW`. A value that is not a positive integer is ignored with a warning |
+| `BAWBEL_YARA_RULE_TIMEOUT_SEC` | `1` | Seconds that one rule may take when it runs alone after the first call reached its limit. A value that is not a positive integer is ignored with a warning |
+| `BAWBEL_YARA_SECOND_PASS_TIMEOUT_SEC` | `10` | Seconds for all the rules together in that second pass, with the compile of the single rules. A rule is not started with less than 1 s left, and it then counts as not finished. A value that is not a positive integer is ignored with a warning |
 
 ```bash
 # Allow larger files
