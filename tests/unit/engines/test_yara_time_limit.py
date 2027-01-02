@@ -4,7 +4,8 @@ The time limit of the YARA engine (issue #338).
 `run_yara_scan` called `rules.match(data=...)` with no `timeout`, so a file that the rules are slow on kept
 the scan going for as long as it took: all YARA rules on one 9.1 MB file made of `inject ` repeated took
 26.6 s, `curl ` 22.9 s, `override ` 15.0 s. The engine now passes `YARA_TIMEOUT_SEC` (the setting
-`BAWBEL_YARA_TIMEOUT_SEC`, default 10) to the call. When the limit is reached:
+`BAWBEL_YARA_TIMEOUT_SEC`, default 3 since issue #372, 10 before) to the call. Since issue #372 the rules
+then run alone (tests/unit/engines/test_yara_each_rule_alone.py). When no rule finishes:
 
   - the engine is reported degraded, reason `timeout`, code `E013`, and gives no finding for that file
   - the file is REVIEW when nothing else is found, never ALLOW (a slow file is a way to hide)
@@ -80,8 +81,8 @@ def limit_from(env_value):
     return int(done.stdout.strip()), done.stderr
 
 
-def test_the_default_limit_is_ten_seconds():
-    assert limit_from(None)[0] == 10
+def test_the_default_limit_of_the_first_call_is_three_seconds():
+    assert limit_from(None)[0] == 3
 
 
 @pytest.mark.parametrize("value,expected", [("3", 3), (" 25 ", 25), ("1", 1)])
@@ -91,7 +92,7 @@ def test_the_limit_can_be_set_with_an_environment_variable(value, expected):
 
 @pytest.mark.parametrize("value", ["0", "-5", "abc", "2.5", ""])
 def test_a_value_that_is_not_a_positive_integer_is_ignored(value):
-    assert limit_from(value)[0] == 10
+    assert limit_from(value)[0] == 3
 
 
 def test_the_engine_uses_the_setting_of_the_configuration():
@@ -320,15 +321,13 @@ def test_the_ingest_limits_document_lists_the_yara_limit():
         for line in text.splitlines()
         if "BAWBEL_YARA_TIMEOUT_SEC" in line and line.startswith("|")
     )
-    assert "10 s" in row and "E013" in row
+    assert "3 s" in row and "E013" in row
     assert "total scan time for the pattern engine and YARA" not in text
 
 
 def test_the_configuration_guide_lists_the_setting_and_does_not_give_yara_the_semgrep_timeout():
     text = read("docs", "guides", "configuration.md")
-    assert any(
-        line.startswith("| `BAWBEL_YARA_TIMEOUT_SEC` | `10` |") for line in text.splitlines()
-    )
+    assert any(line.startswith("| `BAWBEL_YARA_TIMEOUT_SEC` | `3` |") for line in text.splitlines())
     scan_timeout = next(
         line for line in text.splitlines() if line.startswith("| `BAWBEL_SCAN_TIMEOUT_SEC`")
     )
@@ -336,7 +335,7 @@ def test_the_configuration_guide_lists_the_setting_and_does_not_give_yara_the_se
 
 
 def test_the_sample_environment_file_has_the_setting():
-    assert "BAWBEL_YARA_TIMEOUT_SEC=10" in read(".env.example")
+    assert "BAWBEL_YARA_TIMEOUT_SEC=3" in read(".env.example")
 
 
 def test_the_changelog_says_a_file_that_reaches_the_limit_is_review():
