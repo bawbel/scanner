@@ -1402,8 +1402,14 @@ def _make_pattern_finding(
 
 
 def _line_context(m: re.Match) -> str:
-    """The match with up to MATCH_CONTEXT_CHARS of its line on each side."""
-    return m.string[max(0, m.start() - MATCH_CONTEXT_CHARS) : m.end() + MATCH_CONTEXT_CHARS]
+    """The match with up to MATCH_CONTEXT_CHARS of its line on each side.
+
+    A credential in the text before or after the match is hidden first (issue #361) and the text is
+    cut afterwards, so a cut never leaves part of a key. The match itself is a command word, not a key.
+    """
+    before = mask_credentials(m.string[: m.start()])
+    after = mask_credentials(m.string[m.end() :])
+    return before[-MATCH_CONTEXT_CHARS:] + m.group(0) + after[:MATCH_CONTEXT_CHARS]
 
 
 def _continued_groups(lines: list[str]) -> list[tuple[int, int, str]]:
@@ -1430,8 +1436,8 @@ def _continued_groups(lines: list[str]) -> list[tuple[int, int, str]]:
 
 
 def _add_finding(findings: list[Finding], rule: dict, line_num: int, m: re.Match) -> None:
-    shown = _line_context(m) if rule.get("show_line_context") else m.group(0)
-    findings.append(_make_pattern_finding(rule, line_num, mask_credentials(shown)))
+    shown = _line_context(m) if rule.get("show_line_context") else mask_credentials(m.group(0))
+    findings.append(_make_pattern_finding(rule, line_num, shown))
     log.debug(Logs.FINDING_DETECTED, rule["rule_id"], rule["severity"].value, "pattern", line_num)
 
 

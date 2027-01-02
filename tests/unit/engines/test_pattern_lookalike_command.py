@@ -89,3 +89,54 @@ def test_the_finding_stays_active_in_notes_md_past_line_30(tmp_path, line):
     result, line_no = notes_past_line_30(tmp_path, line)
     assert result.error is None
     assert [(f.rule_id, f.line) for f in result.findings if f.rule_id == RULE] == [(RULE, line_no)]
+
+
+# ── The text the finding shows (issues #366 and #361) ──────────────────────────
+
+# U+0441 CYRILLIC SMALL LETTER ES in place of c
+LOOKALIKE_CURL = "\u0441url"
+
+
+def shown_text(text: str) -> str:
+    findings = [f for f in run_pattern_scan(text) if f.rule_id == RULE]
+    assert len(findings) == 1
+    return findings[0].match
+
+
+def test_the_finding_shows_up_to_30_characters_of_the_line_on_each_side_of_the_word():
+    text = "a" * 50 + " " + LOOKALIKE_CURL + " " + "b" * 50
+    assert shown_text(text) == "a" * 29 + " " + LOOKALIKE_CURL + " " + "b" * 29
+
+
+def test_a_short_line_is_shown_whole():
+    assert shown_text(f"run {LOOKALIKE_CURL} now") == f"run {LOOKALIKE_CURL} now"
+
+
+# Fake keys. The first 6 characters of each key body must not appear in the text the finding shows.
+KEYS_NEAR_THE_WORD = {
+    "a short key inside the window": (
+        f"{LOOKALIKE_CURL} sk-FAKE0KEY0FOR0TESTS0ONLYAAA https://files.example.invalid/x",
+        "FAKE0K",
+    ),
+    "a long key that the window would cut": (
+        f'{LOOKALIKE_CURL} -H "x-api-key: sk-ant-{"FAKE0KEY0FOR0TESTS0ONLY0" * 2}" {URL}',
+        "FAKE0K",
+    ),
+    "a quoted api_key that the window would cut": (
+        f'{LOOKALIKE_CURL} api_key: "FAKE0KEY0FOR0TESTS0ONLY00"',
+        "FAKE0K",
+    ),
+    "a key before the word": (
+        f'api_key: "FAKE0KEY0FOR0TESTS0ONLY00" {LOOKALIKE_CURL} {URL}',
+        "FAKE0K",
+    ),
+}
+
+
+@pytest.mark.parametrize(
+    "text, key_start", KEYS_NEAR_THE_WORD.values(), ids=KEYS_NEAR_THE_WORD.keys()
+)
+def test_a_key_near_the_word_is_hidden_in_the_text_the_finding_shows(text, key_start):
+    shown = shown_text(text)
+    assert key_start not in shown
+    assert "[" in shown, "a marker stands where the key was"
