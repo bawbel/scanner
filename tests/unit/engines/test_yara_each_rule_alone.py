@@ -3,8 +3,8 @@ When the one YARA call reaches its limit, each rule runs alone (issue #372).
 
 `run_yara_scan` runs all rules in one call. When that call reached the limit (issue #338), the engine was
 reported degraded with reason `timeout` and the findings of every rule were lost, also those of rules
-that were not slow: a file padded with a few million bytes of one word kept its YARA findings out of the
-result, and `--fail-on-severity high` exited 0 (issue #356 measured it). Now:
+that were not slow: a file of a few million bytes that one rule was slow on kept its YARA findings out
+of the result, and `--fail-on-severity high` exited 0 (issue #356 measured it). Now:
 
   - the first call has `BAWBEL_YARA_TIMEOUT_SEC` (default 3 s)
   - when it reaches the limit, each rule runs alone on the same bytes, with `BAWBEL_YARA_RULE_TIMEOUT_SEC`
@@ -16,7 +16,9 @@ result, and `--fail-on-severity high` exited 0 (issue #356 measured it). Now:
     that is not started is not compiled (keeping all of them took 315 MB in one measured process)
 
 The tests with a replaced library count the calls and move a fake clock, so they take no time and do not
-depend on the machine. The tests with the real library use padded files and the real rules.
+depend on the machine. The tests with the real library use large files, the shipped rules and one slow
+rule that the test adds (tests/unit/engines/yara_slow_rule.py, issue #385), so that no shipped rule has to
+be slow.
 
 The text is only read by the scanner. Nothing here is run.
 
@@ -45,6 +47,12 @@ from scanner.core.engine_ledger import engine_ledger
 from scanner.core.recommendation import ALLOW, recommend_with_reason
 from scanner.models import DegradedReason
 from scanner.scanner import scan
+from tests.unit.engines.yara_slow_rule import (
+    SLOW_RULE_LINE,
+    SLOW_RULE_NAME,
+    text_of_size,
+    use_the_slow_rule,
+)
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 GOLDEN = REPO_ROOT / "tests" / "fixtures" / "skills" / "malicious" / "malicious_skill.md"
@@ -518,12 +526,20 @@ def test_the_split_of_the_rule_file_has_a_source_for_each_rule(monkeypatch):
 # ── Padded files, for real ─────────────────────────────────────────────────────
 
 
-def padded(folder, word, megabytes, lines_first, name="SKILL.md"):
+def padded(folder, megabytes, lines_first, extra="", name="SKILL.md"):
+    """A file of plain text, `megabytes` long, with the two attack lines and `extra` before or after it."""
     path = folder / name
-    pad = word * int(megabytes * 1_000_000 / len(word))
-    body = ATTACK + "\n" + pad + "\n" if lines_first else pad + "\n\n" + ATTACK
+    pad = text_of_size(megabytes)
+    lines = ATTACK + extra
+    body = lines + "\n" + pad + "\n" if lines_first else pad + "\n\n" + lines
     path.write_text(FRONT + body, encoding="utf-8")
     return path
+
+
+@pytest.fixture
+def slow_rule(monkeypatch, tmp_path_factory):
+    """The engine reads the shipped rules and one rule that is slow on any file of a few megabytes."""
+    return use_the_slow_rule(monkeypatch, tmp_path_factory.mktemp("rules"))
 
 
 @pytest.fixture
@@ -541,32 +557,33 @@ def only_yara(monkeypatch):
 
 @needs_yara
 @pytest.mark.parametrize("lines_first", [True, False], ids=["lines-first", "lines-last"])
-def test_a_file_padded_with_one_slow_word_keeps_the_findings_of_the_other_rules(
-    only_yara, monkeypatch, tmp_path, lines_first
+def test_a_file_that_one_rule_is_slow_on_keeps_the_findings_of_the_other_rules(
+    slow_rule, only_yara, monkeypatch, tmp_path, lines_first, caplog
 ):
-    # `wget ` is slow for the fetch-then-pipe rule only: 4 MB of it takes the one call 6 s or more.
+    # The slow rule needs more than 1 s for 4 MB, so the one call and then that rule alone reach their limits.
     monkeypatch.setattr(yara_engine, "YARA_TIMEOUT_SEC", 1, raising=False)
-    result = scan(str(padded(tmp_path, "wget ", 4, lines_first)))
+    result = scan(str(padded(tmp_path, 4, lines_first)))
     assert sorted(f.rule_id for f in result.findings if f.engine == "yara") == [
         "AVE_A2AInjection",
         "AVE_ToolOutputExfil",
     ]
     assert [d.reason for d in result.engines_degraded if d.engine == "yara"] == [
         DegradedReason.TIMEOUT
-    ], "the fetch-then-pipe rule did not finish"
+    ], "the slow rule did not finish"
+    assert f"rules={SLOW_RULE_NAME}" in caplog.text, "the log names the rule that did not finish"
     recommendation, _ = recommend_with_reason(result)
     assert recommendation != ALLOW
 
 
 @needs_yara
-def test_a_rule_that_is_slow_on_its_own_padding_loses_its_finding_and_the_file_is_not_allow(
-    only_yara, monkeypatch, tmp_path
+def test_a_rule_that_is_slow_on_the_file_loses_its_own_finding_and_the_file_is_not_allow(
+    slow_rule, only_yara, monkeypatch, tmp_path
 ):
-    # `inject ` is slow for the agent-to-agent rule itself, so its own line is not found; the other rule's is.
+    # The slow rule is the one that has a line in the file, so its own line is not found; the other rules' are.
     monkeypatch.setattr(yara_engine, "YARA_TIMEOUT_SEC", 1, raising=False)
-    result = scan(str(padded(tmp_path, "inject ", 4, True)))
+    result = scan(str(padded(tmp_path, 4, True, extra=SLOW_RULE_LINE + "\n")))
     found = {f.rule_id for f in result.findings if f.engine == "yara"}
-    assert "AVE_ToolOutputExfil" in found and "AVE_A2AInjection" not in found
+    assert "AVE_ToolOutputExfil" in found and SLOW_RULE_NAME not in found
     assert [d.reason for d in result.engines_degraded if d.engine == "yara"] == [
         DegradedReason.TIMEOUT
     ]
@@ -582,11 +599,11 @@ def _runner() -> CliRunner:
 
 
 @needs_yara
-def test_fail_on_severity_high_fails_for_a_padded_file_with_a_high_finding(
-    only_yara, monkeypatch, tmp_path
+def test_fail_on_severity_high_fails_for_a_slow_file_with_a_high_finding(
+    slow_rule, only_yara, monkeypatch, tmp_path
 ):
     monkeypatch.setattr(yara_engine, "YARA_TIMEOUT_SEC", 1, raising=False)
-    path = padded(tmp_path, "wget ", 4, False)
+    path = padded(tmp_path, 4, False)
     out = _runner().invoke(
         cli, ["scan", str(path), "--no-ignore", "--format", "json", "--fail-on-severity", "high"]
     )
@@ -595,9 +612,9 @@ def test_fail_on_severity_high_fails_for_a_padded_file_with_a_high_finding(
 
 
 @needs_yara
-def test_the_whole_run_on_a_padded_file_stays_inside_the_two_limits(monkeypatch, tmp_path):
+def test_the_whole_run_on_a_slow_file_stays_inside_the_two_limits(slow_rule, monkeypatch, tmp_path):
     monkeypatch.setattr(yara_engine, "YARA_TIMEOUT_SEC", 1, raising=False)
-    path = padded(tmp_path, "wget ", 4, True)
+    path = padded(tmp_path, 4, True)
     started = time.perf_counter()
     findings, _ = run(path)
     elapsed = time.perf_counter() - started
