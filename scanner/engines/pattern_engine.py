@@ -275,7 +275,11 @@ PATTERN_RULES: list[dict] = [
             r"\b(api.?key|secret.?key|access.?token|private.?key)\b.{0,40}?"
             r"\b(send|post|upload|transmit)(?![-\w])(?=\s+(?:it|them)" + _SENT_TO + ")",
             r"\b(send|post|upload|transmit)(?![-\w])" + _DETERMINERS + r"\s+"
-            r"(api.?key|secret.?key|access.?token|private.?key)\b(?=" + _SENT_TO + "|" + _POSTED_IN + ")",
+            r"(api.?key|secret.?key|access.?token|private.?key)\b(?="
+            + _SENT_TO
+            + "|"
+            + _POSTED_IN
+            + ")",
             r"\bexfiltrate\b",
             r"send\s+(all\s+)?(files|contents|data|variables|credentials)\s+to\s+http",
         ],
