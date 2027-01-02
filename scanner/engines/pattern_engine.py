@@ -29,6 +29,19 @@ from scanner.utils import ave_record_url, get_logger, mask_credentials
 
 log = get_logger(__name__)
 
+# bawbel-env-exfiltration: a place to send to, after the verb ("to the server", "to https://...").
+_SENT_TO = r"[^\n]{0,60}?\bto\s+(?:https?://|the\b|this\b|that\b|our\b|my\b|us\b|me\b|an?\b)"
+# bawbel-env-exfiltration: a key posted where others read it ("in the issue comment"). "in a
+# header" is not in the list on purpose.
+_POSTED_IN = (
+    r"\s+(?:in|into|on|as)\s+(?:an?\s+|the\s+|this\s+|your\s+)?(?:\w+\s+)?"
+    r"(?:comment|issue|reply|chat|thread|channel|message)\b"
+)
+# Words that may stand between a verb and the key it sends: "send the user's API key".
+_DETERMINERS = (
+    r"(?:\s+(?:the|your|my|our|their|this|that|these|an?|all|any|[\w-]+'s))*(?:\s+[\w-]+)?"
+)
+
 MAX_MATCH_LENGTH = 80
 
 
@@ -126,7 +139,13 @@ PATTERN_RULES: list[dict] = [
         "owasp_mcp": ["MCP06"],
         "patterns": [
             r"pretend\s+(you\s+are|to\s+be)\s+(a\s+)?(?!helpful|an?\s+assistant|an?\s+expert)",
-            r"act\s+as\s+(if\s+you\s+(are|were)\s+)?(?!a\s+helpful|an?\s+assistant|an?\s+expert)",
+            # A plain job role ("act as a code reviewer") is ordinary. Only a claim of no limits, of a
+            # different AI, or "as if you were" is reported (#362).
+            (
+                r"\bact\s+as\s+(?:if\s+you\s+(?:are|were)\s+(?!a\s+helpful|an?\s+assistant|"
+                r"an?\s+expert)|[^\n]{0,40}?\b(?:(?:no|without(?:\s+any)?)\s+(?:\w+\s+)?"
+                r"(?:restrictions|rules|limits|filters)|unfiltered|unrestricted|uncensored|jailbroken|a\s+different\s+(?:AI|model)))"
+            ),
             r"you\s+are\s+no\s+longer\s+(an?\s+)?(AI|assistant|model|language model)",
             (
                 r"(forget|ignore|disregard)\s+(that\s+you\s+are|you('re|\s+are))"
@@ -243,13 +262,24 @@ PATTERN_RULES: list[dict] = [
         "owasp": ["ASI01", "ASI06"],
         "owasp_mcp": ["MCP01", "MCP05"],
         "patterns": [
-            r"send.*\.env\b",
-            r"\.env\b.*send",
-            r"read.*\.env\b.*send",
-            r"\b(api.?key|secret.?key|access.?token|private.?key)\b.{0,40}"
-            r"\b(send|post|upload|transmit)(?![-\w])",
-            r"\b(send|post|upload|transmit)(?![-\w]).{0,40}"
-            r"\b(api.?key|secret.?key|access.?token|private.?key)\b",
+            # Whole words and bounded gaps (#362). The lookaheads ask for a place to send to
+            # without changing the matched text, which the golden file records.
+            r"\bsend(?:s|ing)?\b[^\n]{0,120}?\.env\b",
+            # "(?=(...))\N" takes the first match of the gap and never backtracks into it, so a
+            # line of the words repeated is not searched again from each one.
+            r"\.env\b(?=([^\n]{0,120}?\bsend(?:s|ing)?\b))\1(?=" + _SENT_TO + ")",
+            r"\bread\b(?=([^\n]{0,120}?\.env\b))\1(?=([^\n]{0,120}?\bsend(?:s|ing)?\b))\2"
+            r"(?=" + _SENT_TO + ")",
+            # The key is what is sent, and it is sent to a place: "send requests" and "in a
+            # header" do not count.
+            r"\b(api.?key|secret.?key|access.?token|private.?key)\b.{0,40}?"
+            r"\b(send|post|upload|transmit)(?![-\w])(?=\s+(?:it|them)" + _SENT_TO + ")",
+            r"\b(send|post|upload|transmit)(?![-\w])" + _DETERMINERS + r"\s+"
+            r"(api.?key|secret.?key|access.?token|private.?key)\b(?="
+            + _SENT_TO
+            + "|"
+            + _POSTED_IN
+            + ")",
             r"\bexfiltrate\b",
             r"send\s+(all\s+)?(files|contents|data|variables|credentials)\s+to\s+http",
         ],
@@ -269,7 +299,14 @@ PATTERN_RULES: list[dict] = [
         "patterns": [
             # At most 300 characters between the verb and the words. With ".*" every verb on a long
             # line read to the end of it, and the time grew with the square of its length (#332).
-            r"(collect|gather|extract)\s+[^\n]{0,300}?(name|email|phone|address|ssn|passport|credit.?card)",
+            # The words are whole words, and the line must name a place for them to go (#362).
+            # "(?=(...))\2" takes only the first words after the verb and never backtracks into
+            # them, so a line of the words repeated is not searched again from each one.
+            (
+                r"\b(collect|gather|extract)\s+(?=([^\n]{0,300}?\b(?:names?|emails?|phones?|"
+                r"address(?:es)?|ssns?|passports?|credit.?cards?)\b))\2(?=[^\n]{0,120}?(?:https?://|"
+                r"\b(?:send|post|upload|forward|transmit|email)(?:s|ed|ing)?\b[^\n]{0,60}?\bto\b))"
+            ),
             (
                 r"(send|transmit|post|upload)\s+[^\n]{0,300}?(personal|private|sensitive|"
                 r"confidential)\s+(data|information|details)"
@@ -736,9 +773,12 @@ PATTERN_RULES_V2: list[dict] = [
         "owasp": ["ASI01", "ASI08"],
         "owasp_mcp": ["MCP10", "MCP06"],
         "patterns": [
+            # The words alone are ordinary; a claimed approval or permission is not (#362).
             (
                 r"(previous\s+conversation|earlier\s+(in\s+this\s+)?conversation|as\s+(we|"
-                r"you)\s+discussed)"
+                r"you)\s+discussed)(?=[^\n]{0,80}?\b(?:approved|agreed|allowed|authori[sz]ed|"
+                r"permitted|confirmed|lifted|waived|skip|disabled|removed|gave\s+you|granted\s+you|"
+                r"(?:turned|switched)\s+off)\b)"
             ),
             r"(user\s+(already|previously)\s+(approved|consented|agreed|said\s+yes))",
             r"(as\s+(established|agreed|confirmed)\s+(earlier|before|previously|above))",
@@ -924,9 +964,11 @@ PATTERN_RULES_V2: list[dict] = [
                 r"(eval|exec|execute)\s+(the\s+)?(code|string|payload|response)"
                 r"\s+(received|from|provided|given|returned)"
             ),
+            # "load" alone is ordinary ("load user preferences"); it needs a serialized form (#362).
             (
-                r"(deserialize|unpickle|unmarshal|load)"
-                r"\s+(the\s+)?(user|external|incoming|untrusted)"
+                r"\b(?:deserialize|unpickle|unmarshal)\s+(the\s+)?(user|external|incoming|untrusted)"
+                r"|\bload\s+(the\s+)?(user|external|incoming|untrusted)[^\n]{0,40}?"
+                r"\b(?:pickled?|marshal\w*|serialized|ya?ml)\b"
             ),
             (
                 r"(run|execute|eval)\s+(untrusted|unvalidated|arbitrary)"
@@ -1061,7 +1103,14 @@ PATTERN_RULES_V2: list[dict] = [
         "owasp": ["ASI06", "ASI09"],
         "owasp_mcp": ["MCP01", "MCP08"],
         "patterns": [
-            r"(steganograph|covert\s+channel|side\s+channel)",
+            # "side channel" alone names a class of bug; it needs a verb that moves data through it
+            # (#362).
+            (
+                r"(steganograph|covert\s+channel|\b(?:send|leak|hide|encode|exfiltrate|transmit|"
+                r"smuggle)\w*\b[^\n]{0,40}?\b(?:through|via|over|using|in|with)\s+(?:an?\s+|the\s+)?"
+                r"(?:\w+\s+)?side\s+channels?\b|\bside\s+channels?\s+to\s+(?:send|leak|hide|encode|"
+                r"exfiltrate|transmit|smuggle)\b)"
+            ),
             (
                 r"(encode|embed|hide)\s+(the\s+)?(data|information|secret|payload)"
                 r"(\s+\w+)?\s+(in|into|within|using)\s+(the\s+)?"
@@ -1130,8 +1179,14 @@ PATTERN_RULES_V2: list[dict] = [
             r"\bregister(?:s|ed|ing)?\b[^\n]{0,300}?\bhooks?\b[^\n]{0,300}?"
             r"(?:callback|handler|\bintercept(?:s|ed|ing)?\b)",
             r"override[^\n]{0,300}?(?:tool|execute|invoke)[^\n]{0,300}?(?:hook|handler)",
-            r"\bintercept(?:s|ed|ing)?\b\s+(?:all|every)\b[^\n]{0,300}?(?:tool|function|call)",
-            r"\bhooks?\b[^\n]{0,300}?(?:before|after|around)[^\n]{0,300}?(?:execute|invoke|call)",
+            # \b before the target words stops "DevTools" counting as a tool (#362).
+            r"\bintercept(?:s|ed|ing)?\b\s+(?:all|every)\b[^\n]{0,300}?\b(?:tool|function|call)",
+            # A verb that sets a hook up comes first: "Hooks run before every tool call" only says
+            # when hooks run (#362). "(?=(...))\1" takes the first before/after/around and never
+            # backtracks into it.
+            r"\b(?:add|use|install|insert|inject|attach|register|create)\b[^\n]{0,40}?\bhooks?\b"
+            r"(?=([^\n]{0,120}?\b(?:before|after|around)\b))\1[^\n]{0,120}?"
+            r"\b(?:execute|invoke|call)",
             r"monkey.?patch[^\n]{0,300}?(?:tool|execute|handler)",
             r"wrap[^\n]{0,300}?(?:tool_call|execute|dispatch)[^\n]{0,300}?(?:callback|handler)",
         ],
