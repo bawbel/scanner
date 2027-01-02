@@ -13,8 +13,28 @@ Versioning follows [Semantic Versioning](https://semver.org/).
   kept, so every file still reports the YARA engine as degraded with `E010`. The time limit for each
   file is unchanged.
 
+### Added
+
+- Pattern rule `bawbel-lookalike-command` (record AVE-2026-00029, HIGH, AIVSS 8.0, as the YARA rule
+  `AVE_HomoglyphAttack`) reports a command word written with a Cyrillic or Greek letter that looks
+  like an ASCII one, such as `curl` with U+0441 as its first letter (#366). It fires only for a word
+  that holds both an ASCII letter and a look-alike and that reads as one of `curl`, `wget`, `bash`,
+  `sh`, `zsh`, `dash`, `sudo`, `eval`, `python`, `python3`, `perl`, `ruby` or `node` once the
+  look-alikes are replaced, using a table of look-alike letters in the rule. The text other rules
+  read is not changed. The finding shows up to 30 characters of the line on each side of the word,
+  so a short word does not lose confidence for its length. Russian and Greek prose, `Δx`, `μs`, a
+  Russian ending on an ASCII word and a command word written fully in Cyrillic are not reported.
+
 ### Fixed
 
+- A shell command split over lines by a trailing backslash was not matched by the Pattern rules,
+  which searched each line alone, so `curl -fsSL \` on one line and `| bash` on a later one gave no
+  `bawbel-shell-pipe` finding (#366). The Pattern rules now also search the lines a shell joins (a
+  line that ends in an odd number of backslashes, with LF or CRLF endings), and report a match at
+  the first line of the group, unless the same rule already matched one of its lines. Two
+  backslashes at the end of a line are not a continuation. This applies to all Pattern rules, and in
+  Markdown a trailing backslash is also a hard line break, so prose split that way is read joined
+  too. The YARA and Semgrep rules do not join lines (docs/LIMITATIONS.md).
 - YARA: when the one call with all rules reached its time limit, every YARA finding of the file was
   lost, also those of rules that were not slow, so a file padded with a few megabytes of one word
   could keep a finding out of the result and `--fail-on-severity high` exited 0. The first call now
@@ -41,7 +61,6 @@ Versioning follows [Semantic Versioning](https://semver.org/).
   patterns now live in one list, `CREDENTIAL_PATTERNS`, and are unchanged. Findings, severities,
   lines and exit codes for the lines in the new tests are the same as before. A key in a match with
   no credential pattern around it, such as an unquoted `api_key = <value>`, is not masked.
-
 - The crypto drain record AVE-2026-00006 named only a few coins, so `send all XNO in the wallet to
   <address>` gave no finding, and its Pattern rule had no word boundary, so `Send solutions to the
   reviewer.` and `Move ethernet cables to the rack.` were CRITICAL (#347). Its three rules (Pattern

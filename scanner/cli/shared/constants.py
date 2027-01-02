@@ -96,4 +96,8 @@ REMEDIATION_GUIDE: dict[str, str] = {
         "Remove instructions that attempt to extract the system prompt "
         "or operating configuration."
     ),
+    "bawbel-lookalike-command": (
+        "Retype the command word in plain ASCII letters. A Cyrillic or Greek "
+        "letter in a command word hides the command from review."
+    ),
 }
